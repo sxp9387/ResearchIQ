@@ -1,5 +1,4 @@
 """Find and download publicly available research PDFs for ResearchIQ.
-
 Uses OpenAlex DOI metadata, with direct support for arXiv paper links.
 Does not bypass paywalls or require an API key.
 """
