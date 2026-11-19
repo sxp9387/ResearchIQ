@@ -38,18 +38,10 @@ from database import engine, get_db
 from ai_services import search_papers as search_research_papers
 
 
-# ============================================================
-# DATABASE SETUP
-# ============================================================
-
 models.Base.metadata.create_all(
     bind=engine
 )
 
-
-# ============================================================
-# FASTAPI APP
-# ============================================================
 
 app = FastAPI(
     title="ResearchIQ API",
@@ -60,10 +52,6 @@ app = FastAPI(
     version="1.0.0"
 )
 
-
-# ============================================================
-# CORS
-# ============================================================
 
 app.add_middleware(
     CORSMiddleware,
@@ -79,10 +67,6 @@ app.add_middleware(
 )
 
 
-# ============================================================
-# AUTHENTICATION SETUP
-# ============================================================
-
 SECRET_KEY = os.getenv(
     "JWT_SECRET_KEY",
     "researchiq-development-secret-key"
@@ -90,7 +74,6 @@ SECRET_KEY = os.getenv(
 
 ALGORITHM = "HS256"
 
-# Login lasts for 24 hours.
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 
 
@@ -102,10 +85,6 @@ password_context = CryptContext(
 
 security = HTTPBearer()
 
-
-# ============================================================
-# PASSWORD HELPERS
-# ============================================================
 
 def hash_password(
     password: str
@@ -135,9 +114,8 @@ def verify_password(
     )
 
 
-# ============================================================
+
 # JWT TOKEN
-# ============================================================
 
 def create_access_token(
     user_id: int
@@ -165,9 +143,8 @@ def create_access_token(
     )
 
 
-# ============================================================
-# GET CURRENT USER
-# ============================================================
+# GET CURRENT USER 
+
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials
@@ -229,9 +206,7 @@ from researchiq_tag_routes import build_tag_router
 app.include_router(build_tag_router(get_current_user))
 
 
-# ============================================================
 # ROOT / HEALTH
-# ============================================================
 
 @app.get("/")
 def root():
@@ -252,9 +227,9 @@ def health_check():
     }
 
 
-# ============================================================
+
 # USER REGISTRATION
-# ============================================================
+
 
 @app.post(
     "/auth/register",
@@ -332,10 +307,7 @@ def register_user(
         "user": new_user
     }
 
-
-# ============================================================
 # USER LOGIN
-# ============================================================
 
 @app.post(
     "/auth/login",
@@ -391,9 +363,7 @@ def login_user(
     }
 
 
-# ============================================================
 # CURRENT USER
-# ============================================================
 
 @app.get(
     "/auth/me",
@@ -411,9 +381,7 @@ def get_logged_in_user(
     return current_user
 
 
-# ============================================================
 # COLLECTION MANAGEMENT
-# ============================================================
 
 def _owned_collection(collection_id: int, db: Session, user_id: int):
     collection = db.query(models.Collection).filter(
@@ -483,9 +451,7 @@ def delete_collection(
     return {"message": "Collection deleted successfully"}
 
 
-# ============================================================
 # PAPER MANAGEMENT
-# ============================================================
 
 @app.post("/papers", response_model=schemas.PaperResponse)
 def create_paper(
@@ -569,9 +535,7 @@ def delete_paper(
     return {"message": "Paper deleted successfully"}
 
 
-# ============================================================
 # COLLECTION PAPERS
-# ============================================================
 
 @app.post("/collections/{collection_id}/papers")
 def add_paper_to_collection(
@@ -633,9 +597,7 @@ def remove_paper_from_collection(
     return {"message": "Paper removed from collection successfully"}
 
 
-# ============================================================
 # AUTOMATIC OPEN-ACCESS PDF IMPORT
-# ============================================================
 
 @app.post("/papers/{paper_id}/import-open-access")
 def import_open_access_paper(
@@ -686,9 +648,7 @@ def import_open_access_paper(
             os.remove(temp_path)
 
 
-# ============================================================
 # RESEARCH PAPER SEARCH
-# ============================================================
 
 @app.get(
     "/search"
