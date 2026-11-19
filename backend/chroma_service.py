@@ -4,9 +4,6 @@ from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 
 
-# --------------------------------
-# CHROMA DATABASE SETUP
-# --------------------------------
 
 CHROMA_PATH = "./chroma_db"
 
