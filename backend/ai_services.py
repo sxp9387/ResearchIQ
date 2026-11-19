@@ -24,10 +24,6 @@ def get_openai_client():
     return OpenAI(api_key=api_key)
 
 
-# ============================================================
-# CROSSREF RESEARCH PAPER SEARCH
-# ============================================================
-
 def search_crossref(query: str, limit: int = 10):
     """
     Search Crossref for research papers.
@@ -71,20 +67,12 @@ def search_crossref(query: str, limit: int = 10):
 
     for item in items:
 
-        # --------------------------------
-        # TITLE
-        # --------------------------------
-
         titles = item.get("title") or []
 
         if titles:
             title = titles[0]
         else:
             title = "Untitled Research Paper"
-
-        # --------------------------------
-        # AUTHORS
-        # --------------------------------
 
         author_names = []
 
@@ -121,10 +109,6 @@ def search_crossref(query: str, limit: int = 10):
         if not authors:
             authors = "Unknown author"
 
-        # --------------------------------
-        # PUBLICATION YEAR
-        # --------------------------------
-
         year = None
 
         date_sources = [
@@ -152,18 +136,11 @@ def search_crossref(query: str, limit: int = 10):
                 year = date_parts[0][0]
                 break
 
-        # --------------------------------
-        # ABSTRACT
-        # --------------------------------
-
         abstract = item.get(
             "abstract"
         )
 
         if abstract:
-
-            # Crossref abstracts sometimes contain
-            # XML/JATS/HTML tags.
 
             abstract = re.sub(
                 r"<[^>]+>",
@@ -177,17 +154,9 @@ def search_crossref(query: str, limit: int = 10):
                 abstract
             ).strip()
 
-        # --------------------------------
-        # DOI
-        # --------------------------------
-
         doi = item.get(
             "DOI"
         )
-
-        # --------------------------------
-        # PAPER URL
-        # --------------------------------
 
         paper_url = item.get(
             "URL"
@@ -198,10 +167,6 @@ def search_crossref(query: str, limit: int = 10):
             paper_url = (
                 f"https://doi.org/{doi}"
             )
-
-        # --------------------------------
-        # PAPER OBJECT
-        # --------------------------------
 
         paper = {
             "title": title,
@@ -219,10 +184,6 @@ def search_crossref(query: str, limit: int = 10):
 
     return papers
 
-
-# ============================================================
-# MAIN PAPER SEARCH FUNCTION
-# ============================================================
 
 def search_papers(
     query: str,
@@ -244,10 +205,6 @@ def search_papers(
         limit=limit
     )
 
-
-# ============================================================
-# PDF TEXT EXTRACTION
-# ============================================================
 
 def extract_pdf_text(
     pdf_path: str
@@ -295,10 +252,6 @@ def extract_pdf_text(
     return text
 
 
-# ============================================================
-# LIMIT CONTEXT SIZE
-# ============================================================
-
 def limit_context(
     text: str,
     max_characters: int = 30000
@@ -317,10 +270,6 @@ def limit_context(
         :max_characters
     ]
 
-
-# ============================================================
-# HELPER FUNCTION FOR OPENAI
-# ============================================================
 
 def generate_ai_response(
     system_prompt: str,
@@ -364,11 +313,6 @@ def generate_ai_response(
         )
 
     return content.strip()
-
-
-# ============================================================
-# AI QUESTION ANSWERING
-# ============================================================
 
 def answer_research_question(
     question: str,
@@ -438,11 +382,6 @@ sections provided above.
         max_tokens=1000
     )
 
-
-# ============================================================
-# COMPATIBILITY FUNCTION - ANSWER QUESTION
-# ============================================================
-
 def answer_question(
     question: str,
     context: str,
@@ -461,10 +400,6 @@ def answer_question(
     )
 
 
-# ============================================================
-# AI PAPER SUMMARIZATION
-# ============================================================
-
 def summarize_research_paper(
     context: str = None,
     paper_title: str = "",
@@ -479,8 +414,6 @@ def summarize_research_paper(
     2. a PDF path supplied by main.py.
     """
 
-    # If main.py supplies a PDF path instead
-    # of context, extract the text automatically.
 
     if pdf_path:
 
@@ -539,11 +472,6 @@ Create a clear academic summary of this research paper.
         max_tokens=1200
     )
 
-
-# ============================================================
-# AI PAPER COMPARISON
-# ============================================================
-
 def compare_research_papers(
     paper1_context: str = None,
     paper2_context: str = None,
@@ -561,9 +489,6 @@ def compare_research_papers(
     argument names currently used by main.py.
     """
 
-    # --------------------------------
-    # HANDLE TITLE NAMES FROM MAIN.PY
-    # --------------------------------
 
     if paper_a_title:
         paper1_title = paper_a_title
@@ -571,9 +496,6 @@ def compare_research_papers(
     if paper_b_title:
         paper2_title = paper_b_title
 
-    # --------------------------------
-    # EXTRACT PDF A
-    # --------------------------------
 
     if paper_a_pdf_path:
 
@@ -581,19 +503,12 @@ def compare_research_papers(
             paper_a_pdf_path
         )
 
-    # --------------------------------
-    # EXTRACT PDF B
-    # --------------------------------
-
     if paper_b_pdf_path:
 
         paper2_context = extract_pdf_text(
             paper_b_pdf_path
         )
 
-    # --------------------------------
-    # VALIDATE CONTENT
-    # --------------------------------
 
     if (
         not paper1_context
@@ -622,10 +537,6 @@ def compare_research_papers(
         paper2_context,
         max_characters=20000
     )
-
-    # --------------------------------
-    # PROMPTS
-    # --------------------------------
 
     system_prompt = """
 You are ResearchIQ, an academic research assistant.
