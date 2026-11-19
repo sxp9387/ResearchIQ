@@ -2,7 +2,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-# SQLite database stored locally in the backend folder
 DATABASE_URL = "sqlite:///./researchiq.db"
 
 engine = create_engine(
