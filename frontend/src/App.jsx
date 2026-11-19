@@ -4,6 +4,17 @@ import "./App.css";
 
 const API = "http://127.0.0.1:8000";
 
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem("researchiq_token");
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+});
+
+
 function App() {
   // -----------------------------
   // AUTHENTICATION STATES
@@ -25,6 +36,11 @@ function App() {
   });
 
   const [activePage, setActivePage] = useState("dashboard");
+  const [viewerPaper, setViewerPaper] = useState(null);
+  const [viewerUrl, setViewerUrl] = useState(null);
+  const [viewerLoading, setViewerLoading] = useState(false);
+  const [viewerError, setViewerError] = useState("");
+
 
   // -----------------------------
   // COLLECTION STATES
@@ -34,6 +50,22 @@ function App() {
   const [description, setDescription] = useState("");
   const [selectedCollection, setSelectedCollection] = useState(null);
   const [papers, setPapers] = useState([]);
+
+  async function updatePaperFlag(paper, key) {
+    setFlagSavingId(paper.id);
+    try {
+      const response = await axios.patch(`${API}/papers/${paper.id}/flags`, {
+        [key]: !paper[key],
+      });
+      setSavedPapers((current) => current.map((item) =>
+        item.id === paper.id ? response.data : item
+      ));
+    } catch (error) {
+      setAnalysisNotice(error.response?.data?.detail || "Could not update paper. Try again.");
+    } finally {
+      setFlagSavingId(null);
+    }
+  }
 
   // -----------------------------
   // PDF UPLOAD STATES
@@ -79,6 +111,18 @@ function App() {
   // ALL SAVED PAPERS
   // -----------------------------
   const [savedPapers, setSavedPapers] = useState([]);
+  const [paperFilter, setPaperFilter] = useState("all");
+  const [tags, setTags] = useState([]);
+  const [paperTags, setPaperTags] = useState({});
+  const [newTagName, setNewTagName] = useState("");
+  const [selectedTagByPaper, setSelectedTagByPaper] = useState({});
+  const [tagFilter, setTagFilter] = useState("all");
+  const [tagBusy, setTagBusy] = useState(false);
+  const [tagNotice, setTagNotice] = useState("");
+  const [flagSavingId, setFlagSavingId] = useState(null);
+  const [analyzingPaperId, setAnalyzingPaperId] = useState(null);
+  const [analyzingSearchIndex, setAnalyzingSearchIndex] = useState(null);
+  const [analysisNotice, setAnalysisNotice] = useState("");
 
   // -----------------------------
   // AUTHENTICATION
@@ -140,6 +184,38 @@ function App() {
     }
   };
 
+  const openPDFViewer = async (paper) => {
+    setViewerPaper(paper);
+    setViewerUrl(null);
+    setViewerError("");
+    setViewerLoading(true);
+
+    try {
+      const response = await axios.get(`${API}/papers/${paper.id}/pdf`, {
+        responseType: "blob",
+      });
+      const pdfBlob = new Blob([response.data], { type: "application/pdf" });
+      const url = URL.createObjectURL(pdfBlob);
+      setViewerUrl(url);
+    } catch (error) {
+      setViewerError(error.response?.data?.detail || "Could not load this PDF.");
+    } finally {
+      setViewerLoading(false);
+    }
+  };
+
+  const closePDFViewer = () => {
+    setViewerPaper(null);
+    setViewerUrl(null);
+    setViewerError("");
+  };
+
+  useEffect(() => {
+    return () => {
+      if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+    };
+  }, [viewerUrl]);
+
   const logout = () => {
     localStorage.removeItem("researchiq_token");
     localStorage.removeItem("researchiq_user");
@@ -148,6 +224,20 @@ function App() {
     setAuthPassword("");
     setAuthMessage("");
     setActivePage("dashboard");
+    setCollections([]);
+    setSavedPapers([]);
+    setPapers([]);
+    setSelectedCollection(null);
+    setSearchResults([]);
+    setSemanticResults([]);
+    setAiAnswer(null);
+    setSummaryResult(null);
+    setCompareResult(null);
+    setAnalysisNotice("");
+    setTags([]);
+    setPaperTags({});
+    setTagFilter("all");
+    setTagNotice("");
   };
 
   // -----------------------------
@@ -169,8 +259,95 @@ function App() {
     try {
       const response = await axios.get(`${API}/papers`);
       setSavedPapers(response.data);
+      await loadPaperTags(response.data);
     } catch (error) {
       console.error("Error loading papers:", error);
+    }
+  };
+
+  // -----------------------------
+  // CUSTOM PAPER TAGS
+  // -----------------------------
+  const loadTags = async () => {
+    try {
+      const response = await axios.get(`${API}/tags`);
+      setTags(Array.isArray(response.data) ? response.data : response.data.tags || []);
+    } catch (error) {
+      setTagNotice(error.response?.data?.detail || "Could not load tags.");
+    }
+  };
+
+  const loadPaperTags = async (paperList) => {
+    const results = await Promise.allSettled(
+      paperList.map((paper) => axios.get(`${API}/tags/papers/${paper.id}`))
+    );
+    const next = {};
+    paperList.forEach((paper, index) => {
+      if (results[index].status === "fulfilled") {
+        const data = results[index].value.data;
+        next[paper.id] = Array.isArray(data) ? data : data.tags || [];
+      }
+    });
+    setPaperTags(next);
+  };
+
+  const createTag = async (event) => {
+    event.preventDefault();
+    if (!newTagName.trim()) return;
+    setTagBusy(true);
+    setTagNotice("");
+    try {
+      await axios.post(`${API}/tags`, { name: newTagName.trim() });
+      setNewTagName("");
+      await loadTags();
+    } catch (error) {
+      setTagNotice(error.response?.data?.detail || "Could not create tag.");
+    } finally {
+      setTagBusy(false);
+    }
+  };
+
+  const addTagToPaper = async (paperId) => {
+    const tagId = selectedTagByPaper[paperId];
+    if (!tagId) return;
+    setTagBusy(true);
+    setTagNotice("");
+    try {
+      await axios.post(`${API}/tags/papers/${paperId}/${tagId}`);
+      await loadPaperTags(savedPapers);
+      setSelectedTagByPaper((previous) => ({ ...previous, [paperId]: "" }));
+    } catch (error) {
+      setTagNotice(error.response?.data?.detail || "Could not add tag to paper.");
+    } finally {
+      setTagBusy(false);
+    }
+  };
+
+  const removeTagFromPaper = async (paperId, tagId) => {
+    setTagBusy(true);
+    setTagNotice("");
+    try {
+      await axios.delete(`${API}/tags/papers/${paperId}/${tagId}`);
+      await loadPaperTags(savedPapers);
+    } catch (error) {
+      setTagNotice(error.response?.data?.detail || "Could not remove tag.");
+    } finally {
+      setTagBusy(false);
+    }
+  };
+
+  const deleteTag = async (tagId) => {
+    if (!window.confirm("Delete this tag from all papers?")) return;
+    setTagBusy(true);
+    setTagNotice("");
+    try {
+      await axios.delete(`${API}/tags/${tagId}`);
+      if (String(tagFilter) === String(tagId)) setTagFilter("all");
+      await Promise.all([loadTags(), loadPaperTags(savedPapers)]);
+    } catch (error) {
+      setTagNotice(error.response?.data?.detail || "Could not delete tag.");
+    } finally {
+      setTagBusy(false);
     }
   };
 
@@ -178,6 +355,7 @@ function App() {
     if (token) {
       loadCollections();
       loadSavedPapers();
+      loadTags();
     }
   }, [token]);
 
@@ -384,6 +562,66 @@ function App() {
   };
 
   // -----------------------------
+  // AUTO-IMPORT OPEN ACCESS PDF AND OPEN AI
+  // -----------------------------
+  const analyzeSavedPaper = async (paper) => {
+    if (!paper?.id) return;
+    setAnalysisNotice("");
+    setAnalyzingPaperId(paper.id);
+    try {
+      if (!paper.pdf_path) {
+        await axios.post(`${API}/papers/${paper.id}/import-open-access`, null, {
+          timeout: 120000,
+        });
+      }
+      await loadSavedPapers();
+      setAiPaperId(String(paper.id));
+      setAiMode("qa");
+      setAiAnswer(null);
+      setAiMessage("");
+      setActivePage("ai");
+    } catch (error) {
+      const detail = error.response?.data?.detail;
+      setAnalysisNotice(
+        typeof detail === "string"
+          ? detail
+          : "Automatic PDF retrieval failed. You can upload the PDF manually."
+      );
+    } finally {
+      setAnalyzingPaperId(null);
+    }
+  };
+
+  const analyzeSearchResult = async (paper, index) => {
+    setAnalysisNotice("");
+    setAnalyzingSearchIndex(index);
+    try {
+      // Reuse an already saved matching DOI URL instead of creating duplicates.
+      let saved = savedPapers.find((item) => item.url && item.url === paper.url);
+      if (!saved) {
+        const response = await axios.post(`${API}/papers`, {
+          title: paper.title,
+          authors: paper.authors || null,
+          abstract: paper.abstract || null,
+          year: paper.year || null,
+          source: paper.source || null,
+          url: paper.url || null,
+          pdf_path: null,
+        });
+        saved = response.data;
+        await loadSavedPapers();
+      }
+      await analyzeSavedPaper(saved);
+    } catch (error) {
+      setAnalysisNotice(
+        error.response?.data?.detail || "Could not save this paper for analysis."
+      );
+    } finally {
+      setAnalyzingSearchIndex(null);
+    }
+  };
+
+  // -----------------------------
   // UPLOAD PDF
   // -----------------------------
   const uploadPDF = async (e) => {
@@ -566,6 +804,15 @@ function App() {
     }
 
     return number.toFixed(4);
+  };
+
+  // Compact, readable excerpts. Keep the full retrieved text in the API response.
+  const formatSourceExcerpt = (value) => {
+    const cleaned = String(value || "").replace(/\s+/g, " ").trim();
+    if (cleaned.length <= 320) return cleaned;
+    const boundary = cleaned.lastIndexOf(". ", 320);
+    const end = boundary > 140 ? boundary + 1 : 320;
+    return cleaned.slice(0, end).trimEnd() + "…";
   };
 
   // -----------------------------
@@ -1030,6 +1277,7 @@ function App() {
                 </div>
               )}
 
+              {analysisNotice && <div className="semantic-message">{analysisNotice}</div>}
               <div className="results-list">
                 {searchResults.map((paper, index) => (
                   <div
@@ -1037,8 +1285,15 @@ function App() {
                     key={`${paper.title}-${index}`}
                   >
                     <div className="paper-content">
+                      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:8}}>
+                        <button type="button" className="outline-button" disabled={flagSavingId === paper.id} onClick={() => updatePaperFlag(paper,"is_starred")}>
+                          {paper.is_starred ? "★ Favorited" : "☆ Favorite"}
+                        </button>
+                        <button type="button" className="outline-button" disabled={flagSavingId === paper.id} onClick={() => updatePaperFlag(paper,"is_pinned")}>
+                          {paper.is_pinned ? "📌 Pinned" : "Pin paper"}
+                        </button>
+                      </div>
                       <h3>{paper.title}</h3>
-
                       <p className="authors">
                         {paper.authors ||
                           "Authors unavailable"}
@@ -1110,6 +1365,14 @@ function App() {
                           }
                         >
                           Save Paper
+                        </button>
+                        <button
+                          className="outline-button"
+                          type="button"
+                          disabled={analyzingSearchIndex !== null || analyzingPaperId !== null}
+                          onClick={() => analyzeSearchResult(paper, index)}
+                        >
+                          {analyzingSearchIndex === index ? "Finding PDF..." : "Analyze with AI"}
                         </button>
                       </div>
                     </div>
@@ -1517,6 +1780,12 @@ function App() {
                         )}
 
                         <div className="paper-actions">
+                         {paper.pdf_path && (
+                           <button className="outline-button" type="button" onClick={() => openPDFViewer(paper)}>
+                             Read PDF
+                           </button>
+                         )}
+
                           {paper.url && (
                             <a
                               className="outline-button"
@@ -1581,6 +1850,41 @@ function App() {
                 </div>
               </div>
 
+              {analysisNotice && <div className="semantic-message">{analysisNotice}</div>}
+              {tagNotice && <div className="semantic-message">{tagNotice}</div>}
+              <div className="panel" style={{ marginBottom: 16, padding: 16 }}>
+                <h3 style={{ marginTop: 0 }}>Manage Tags</h3>
+                <form onSubmit={createTag} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <input
+                    aria-label="New tag name"
+                    placeholder="New tag (e.g. Machine Learning)"
+                    value={newTagName}
+                    onChange={(event) => setNewTagName(event.target.value)}
+                    maxLength={80}
+                  />
+                  <button className="primary-button small" type="submit" disabled={tagBusy || !newTagName.trim()}>Create Tag</button>
+                </form>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+                  {tags.map((tag) => (
+                    <span key={tag.id} className="outline-button" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      {tag.name}
+                      <button type="button" disabled={tagBusy} onClick={() => deleteTag(tag.id)} aria-label={`Delete ${tag.name}`} title="Delete tag from all papers" style={{ border: 0, background: "transparent", cursor: "pointer" }}>×</button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
+                <label htmlFor="tag-filter">Filter by tag:</label>
+                <select id="tag-filter" value={tagFilter} onChange={(event) => setTagFilter(event.target.value)}>
+                  <option value="all">All tags</option>
+                  {tags.map((tag) => <option key={tag.id} value={String(tag.id)}>{tag.name}</option>)}
+                </select>
+              </div>
+              <div style={{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap"}}>
+                <button type="button" className="outline-button" onClick={() => setPaperFilter("all")}>All papers</button>
+                <button type="button" className="outline-button" onClick={() => setPaperFilter("starred")}>★ Favorites</button>
+                <button type="button" className="outline-button" onClick={() => setPaperFilter("pinned")}>📌 Pinned</button>
+              </div>
               {savedPapers.length === 0 ? (
                 <div className="panel empty-state">
                   <div className="empty-icon">▤</div>
@@ -1594,12 +1898,57 @@ function App() {
                 </div>
               ) : (
                 <div className="results-list">
-                  {savedPapers.map((paper) => (
+                  {savedPapers.filter((paper) => (paperFilter === "all" || (paperFilter === "starred" && paper.is_starred) || (paperFilter === "pinned" && paper.is_pinned)) && (tagFilter === "all" || (paperTags[paper.id] || []).some((tag) => String(tag.id) === String(tagFilter)))).slice().sort((a,b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))).map((paper) => (
                     <div
                       className="paper-card"
                       key={paper.id}
                     >
+                      <div
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        marginBottom: 12,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="outline-button"
+                        disabled={flagSavingId === paper.id}
+                        onClick={() =>
+                          updatePaperFlag(paper, "is_starred")
+                        }
+                      >
+                        {paper.is_starred ? "★ Favorited" : "☆ Favorite"}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="outline-button"
+                        disabled={flagSavingId === paper.id}
+                        onClick={() =>
+                          updatePaperFlag(paper, "is_pinned")
+                        }
+                      >
+                        {paper.is_pinned ? "📌 Pinned" : "Pin paper"}
+                      </button>
+                    </div>
                       <h3>{paper.title}</h3>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "10px 0" }}>
+                        {(paperTags[paper.id] || []).map((tag) => (
+                          <span key={tag.id} className="outline-button" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            {tag.name}
+                            <button type="button" disabled={tagBusy} onClick={() => removeTagFromPaper(paper.id, tag.id)} aria-label={`Remove ${tag.name} from ${paper.title}`} style={{ border: 0, background: "transparent", cursor: "pointer" }}>×</button>
+                          </span>
+                        ))}
+                      </div>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                        <select aria-label={`Choose tag for ${paper.title}`} value={selectedTagByPaper[paper.id] || ""} onChange={(event) => setSelectedTagByPaper((previous) => ({ ...previous, [paper.id]: event.target.value }))}>
+                          <option value="">Choose tag</option>
+                          {tags.filter((tag) => !(paperTags[paper.id] || []).some((attached) => String(attached.id) === String(tag.id))).map((tag) => <option key={tag.id} value={String(tag.id)}>{tag.name}</option>)}
+                        </select>
+                        <button type="button" className="outline-button" disabled={tagBusy || !selectedTagByPaper[paper.id]} onClick={() => addTagToPaper(paper.id)}>Add Tag</button>
+                      </div>
 
                       <p className="authors">
                         {paper.authors}
@@ -1619,7 +1968,15 @@ function App() {
                         )}
                       </div>
 
-                      <div className="paper-actions">
+                       <div className="paper-actions">
+                         <button
+                           className="primary-button small"
+                           type="button"
+                           disabled={analyzingPaperId !== null || analyzingSearchIndex !== null}
+                           onClick={() => analyzeSavedPaper(paper)}
+                         >
+                           {analyzingPaperId === paper.id ? "Finding PDF..." : "Analyze with AI"}
+                         </button>
                         {paper.url && (
                           <a
                             className="outline-button"
@@ -1887,7 +2244,39 @@ function App() {
                         <div className="form-group"><label>Your Question</label><textarea rows="4" value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)} placeholder="Example: What is the main contribution of this paper?" /></div>
                         <button className="primary-button" disabled={aiLoading}>{aiLoading ? "Thinking..." : "Ask ResearchIQ"}</button>
                       </form>
-                      {aiAnswer && <div className="ai-result-card"><h3>Answer</h3><p>{aiAnswer.answer}</p>{aiAnswer.sources?.length > 0 && <><h4>Supporting PDF Sections</h4>{aiAnswer.sources.map((source, index) => <div className="ai-source" key={index}><strong>Source {index + 1}</strong><p>{source.text}</p></div>)}</>}</div>}
+                      {aiAnswer && (
+                        <div className="ai-result-card">
+                          <h3>Answer</h3>
+                          <p>{aiAnswer.answer}</p>
+                          {aiAnswer.sources?.length > 0 && (
+                            <>
+                              <h4>Supporting PDF Sections</h4>
+                              <p style={{ color: "#64748b", fontSize: "0.9rem" }}>
+                                Retrieved passages from this PDF. These are supporting context, not verified citations for every claim.
+                              </p>
+                              {aiAnswer.sources.map((source, index) => (
+                                <div className="ai-source" key={index} style={{ marginBottom: "12px", padding: "14px", border: "1px solid #e2e8f0", borderRadius: "10px" }}>
+                                  <strong>
+                                    Source {index + 1}
+                                    {Number.isInteger(source.metadata?.page_number) && source.metadata.page_number > 0
+                                      ? ` · PDF page ${source.metadata.page_number}`
+                                      : " · Page not available"}
+                                  </strong>
+                                  <p style={{ lineHeight: 1.6, whiteSpace: "normal", overflowWrap: "anywhere" }}>
+                                    {formatSourceExcerpt(source.text)}
+                                  </p>
+                                  {String(source.text || "").replace(/\s+/g, " ").trim().length > 320 && (
+                                    <details>
+                                      <summary style={{ cursor: "pointer" }}>Show full retrieved passage</summary>
+                                      <p style={{ lineHeight: 1.6, overflowWrap: "anywhere" }}>{source.text}</p>
+                                    </details>
+                                  )}
+                                </div>
+                              ))}
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1934,6 +2323,28 @@ function App() {
           )}
         </main>
       </div>
+      {viewerPaper && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`PDF viewer: ${viewerPaper.title}`}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 9999, display: "flex", flexDirection: "column", padding: 20 }}
+        >
+          <div style={{ background: "white", padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
+            <strong>{viewerPaper.title}</strong>
+            <button className="outline-button" type="button" onClick={closePDFViewer}>Close PDF</button>
+          </div>
+          {viewerLoading && <div style={{ background: "white", padding: 20 }}>Loading PDF...</div>}
+          {viewerError && <div style={{ background: "white", padding: 20 }}>{viewerError}</div>}
+          {viewerUrl && (
+            <iframe
+              src={viewerUrl}
+              title={`PDF viewer: ${viewerPaper.title}`}
+              style={{ width: "100%", flex: 1, border: "none", background: "white" }}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

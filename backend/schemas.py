@@ -54,6 +54,8 @@ class PaperCreate(BaseModel):
 
 
 class PaperResponse(PaperCreate):
+    is_starred: bool = False
+    is_pinned: bool = False
     id: int
     created_at: datetime
 

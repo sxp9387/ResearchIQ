@@ -153,23 +153,19 @@ def store_pdf(
     and store everything in ChromaDB.
     """
 
-    # Extract PDF text.
-    text = extract_text_from_pdf(
-        pdf_path
-    )
-
-    if not text.strip():
-        raise ValueError(
-            "No readable text was found in the PDF."
-        )
-
-    # Break the paper into smaller passages.
-    chunks = chunk_text(text)
+    # Chunk each PDF page separately so page numbers remain accurate.
+    # Existing indexed papers are left untouched until reprocessed.
+    reader = PdfReader(pdf_path)
+    chunks = []
+    chunk_pages = []
+    for page_number, page in enumerate(reader.pages, start=1):
+        page_text = page.extract_text() or ""
+        for chunk in chunk_text(page_text):
+            chunks.append(chunk)
+            chunk_pages.append(page_number)
 
     if not chunks:
-        raise ValueError(
-            "No text chunks could be created from the PDF."
-        )
+        raise ValueError("No readable text was found in the PDF.")
 
     # Lazy-load the model here.
     model = get_embedding_model()
@@ -193,6 +189,7 @@ def store_pdf(
             {
                 "paper_id": paper_id,
                 "chunk_index": index,
+                "page_number": chunk_pages[index],
                 "pdf_path": pdf_path
             }
         )
@@ -229,123 +226,103 @@ def store_pdf(
 # SEMANTIC SEARCH
 # --------------------------------
 
-def semantic_search(
-    query: str,
-    paper_id: int = None,
-    limit: int = 5
-):
-    """
-    Search research-paper chunks using
-    semantic similarity.
+def _is_broad_paper_question(query: str) -> bool:
+    """Recognize questions best answered by a paper's opening sections."""
+    question = query.casefold()
+    return any(phrase in question for phrase in (
+        "main contribution", "key contribution", "contributions of",
+        "main idea", "main topic", "about this paper", "about the paper",
+        "purpose of", "research problem", "main finding", "main result",
+        "summarize", "summary", "overview", "what does this paper",
+    ))
 
-    If paper_id is provided, only that
-    paper will be searched.
-    """
 
+def _looks_like_references(text: str) -> bool:
+    """Heuristic only; do not treat reference-like text as primary evidence."""
+    import re
+    sample = text[:650].casefold()
+    if re.search(r"(^|\n)\s*(references|bibliography)\s*(\n|$)", sample):
+        return True
+    citations = len(re.findall(r"\[\d{1,3}\]", text))
+    return citations >= 4 and any(term in sample for term in (
+        "proceedings of", "arxiv preprint", "conference on", "journal of"
+    ))
+
+
+def semantic_search(query: str, paper_id: int = None, limit: int = 5):
+    """Find relevant chunks, including the abstract for broad paper questions.
+
+    Keeps the original return structure used by main.py:
+    [{"text": ..., "metadata": ..., "distance": ...}, ...].
+    """
     if not query or not query.strip():
-        raise ValueError(
-            "Search query cannot be empty."
-        )
-
+        raise ValueError("Search query cannot be empty.")
     if limit < 1:
-        raise ValueError(
-            "Search limit must be at least 1."
-        )
+        raise ValueError("Search limit must be at least 1.")
 
-    # Lazy-load the embedding model.
-    model = get_embedding_model()
-
-    # Convert the user's question/search
-    # into an embedding.
-    query_embedding = model.encode(
-        query,
-        show_progress_bar=False
-    ).tolist()
-
-    where_filter = None
-
-    # Restrict search to one paper when requested.
+    where_filter = {"paper_id": paper_id} if paper_id is not None else None
     if paper_id is not None:
-
-        where_filter = {
-            "paper_id": paper_id
-        }
-
-    # Check how many chunks are available.
-    if paper_id is not None:
-
-        stored = collection.get(
-            where={
-                "paper_id": paper_id
-            }
-        )
-
-        available_chunks = len(
-            stored.get("ids", [])
-        )
-
+        stored = collection.get(where=where_filter, include=["documents", "metadatas"])
+        available_chunks = len(stored.get("ids", []))
     else:
-
+        stored = None
         available_chunks = collection.count()
-
-    # Nothing has been indexed.
-    if available_chunks == 0:
-
+    if not available_chunks:
         return []
 
-    # Chroma cannot request more results
-    # than are actually stored.
-    actual_limit = min(
-        limit,
-        available_chunks
-    )
-
-    # Perform vector similarity search.
+    model = get_embedding_model()
+    embedding = model.encode(query, show_progress_bar=False).tolist()
+    broad = paper_id is not None and _is_broad_paper_question(query)
+    candidate_limit = min(available_chunks, max(limit * 6, 25) if broad else limit)
     results = collection.query(
-        query_embeddings=[
-            query_embedding
-        ],
-        n_results=actual_limit,
+        query_embeddings=[embedding],
+        n_results=candidate_limit,
         where=where_filter,
-        include=[
-            "documents",
-            "metadatas",
-            "distances"
-        ]
+        include=["documents", "metadatas", "distances"],
     )
-
-    matches = []
-
-    documents = results.get(
-        "documents",
-        [[]]
-    )[0]
-
-    metadatas = results.get(
-        "metadatas",
-        [[]]
-    )[0]
-
-    distances = results.get(
-        "distances",
-        [[]]
-    )[0]
-
-    for document, metadata, distance in zip(
-        documents,
-        metadatas,
-        distances
-    ):
-
-        matches.append(
-            {
-                "text": document,
-                "metadata": metadata,
-                "distance": distance
-            }
+    candidates = [
+        {"text": doc, "metadata": meta or {}, "distance": dist}
+        for doc, meta, dist in zip(
+            results.get("documents", [[]])[0],
+            results.get("metadatas", [[]])[0],
+            results.get("distances", [[]])[0],
         )
+    ]
+    if not broad:
+        return candidates[:limit]
 
-    return matches
+    # For high-level questions, guarantee some opening-page context.
+    # We only use chunks indexed for the requested paper, never another paper.
+    opening = []
+    for doc, meta in zip(stored.get("documents", []), stored.get("metadatas", [])):
+        meta = meta or {}
+        page = meta.get("page_number")
+        if isinstance(page, int) and page <= 2 and doc and not _looks_like_references(doc):
+            opening.append({"text": doc, "metadata": meta, "distance": None})
+    opening.sort(key=lambda item: (
+        item["metadata"].get("page_number", 999),
+        item["metadata"].get("chunk_index", 999999),
+    ))
+
+    chosen = []
+    seen = set()
+    def add(item):
+        meta = item["metadata"]
+        key = (meta.get("paper_id"), meta.get("chunk_index"))
+        if key not in seen and len(chosen) < limit:
+            seen.add(key)
+            chosen.append(item)
+
+    # Reserve up to two slots for abstract/introduction content.
+    for item in opening[:min(2, limit)]:
+        add(item)
+    for item in candidates:
+        if not _looks_like_references(item["text"]):
+            add(item)
+    # Fallback if the PDF has no other available content.
+    for item in candidates:
+        add(item)
+    return chosen
 
 
 # --------------------------------

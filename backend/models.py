@@ -4,7 +4,8 @@ from sqlalchemy import (
     String,
     Text,
     DateTime,
-    ForeignKey
+    ForeignKey,
+    Boolean
 )
 from sqlalchemy.orm import relationship
 from datetime import datetime
@@ -18,6 +19,7 @@ from database import Base
 
 class User(Base):
     __tablename__ = "users"
+
 
     id = Column(
         Integer,
@@ -54,6 +56,25 @@ class User(Base):
 
 class Paper(Base):
     __tablename__ = "papers"
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=True,
+        index=True
+    )
+
+    is_starred = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    is_pinned = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
 
     id = Column(
         Integer,
@@ -107,6 +128,12 @@ class Paper(Base):
         cascade="all, delete-orphan"
     )
 
+    tags = relationship(
+        "PaperTag",
+        back_populates="paper",
+        cascade="all, delete-orphan"
+    )
+
 
 # ============================================================
 # COLLECTION
@@ -114,6 +141,13 @@ class Paper(Base):
 
 class Collection(Base):
     __tablename__ = "collections"
+    
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=True,
+        index=True
+    )
 
     id = Column(
         Integer,
@@ -177,3 +211,35 @@ class CollectionPaper(Base):
         "Paper",
         back_populates="collections"
     )
+
+# ============================================================
+# TAG
+# ============================================================
+
+class Tag(Base):
+    __tablename__ = "tags"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+
+    papers = relationship(
+        "PaperTag",
+        back_populates="tag",
+        cascade="all, delete-orphan"
+    )
+
+
+# ============================================================
+# PAPER <-> TAG RELATIONSHIP
+# ============================================================
+
+class PaperTag(Base):
+    __tablename__ = "paper_tags"
+
+    id = Column(Integer, primary_key=True, index=True)
+    paper_id = Column(Integer, ForeignKey("papers.id"), nullable=False)
+    tag_id = Column(Integer, ForeignKey("tags.id"), nullable=False)
+
+    paper = relationship("Paper", back_populates="tags")
+    tag = relationship("Tag", back_populates="papers")
