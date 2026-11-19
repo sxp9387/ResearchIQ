@@ -15,17 +15,6 @@ collection = client.get_or_create_collection(
     name="research_papers"
 )
 
-
-# --------------------------------
-# EMBEDDING MODEL - LAZY LOADING
-# --------------------------------
-
-# Do NOT load the SentenceTransformer model
-# when the backend first starts.
-#
-# It will only load when PDF processing or
-# semantic search actually needs it.
-
 embedding_model = None
 
 
@@ -52,11 +41,6 @@ def get_embedding_model():
 
     return embedding_model
 
-
-# --------------------------------
-# EXTRACT TEXT FROM PDF
-# --------------------------------
-
 def extract_text_from_pdf(pdf_path: str):
     """
     Extract readable text from every page
@@ -75,11 +59,6 @@ def extract_text_from_pdf(pdf_path: str):
             text_parts.append(page_text)
 
     return "\n".join(text_parts)
-
-
-# --------------------------------
-# SPLIT TEXT INTO CHUNKS
-# --------------------------------
 
 def chunk_text(
     text: str,
@@ -135,11 +114,6 @@ def chunk_text(
 
     return chunks
 
-
-# --------------------------------
-# STORE PDF IN CHROMADB
-# --------------------------------
-
 def store_pdf(
     pdf_path: str,
     paper_id: int
@@ -150,8 +124,6 @@ def store_pdf(
     and store everything in ChromaDB.
     """
 
-    # Chunk each PDF page separately so page numbers remain accurate.
-    # Existing indexed papers are left untouched until reprocessed.
     reader = PdfReader(pdf_path)
     chunks = []
     chunk_pages = []
@@ -164,10 +136,8 @@ def store_pdf(
     if not chunks:
         raise ValueError("No readable text was found in the PDF.")
 
-    # Lazy-load the model here.
     model = get_embedding_model()
 
-    # Generate vector embeddings for all chunks.
     embeddings = model.encode(
         chunks,
         show_progress_bar=False
@@ -191,10 +161,6 @@ def store_pdf(
             }
         )
 
-    # Remove old embeddings for this paper first.
-    #
-    # This prevents old chunks from remaining
-    # if the user uploads a replacement PDF.
     try:
         collection.delete(
             where={
@@ -204,7 +170,6 @@ def store_pdf(
     except Exception:
         pass
 
-    # Store the new chunks.
     collection.upsert(
         ids=ids,
         documents=chunks,
@@ -218,10 +183,6 @@ def store_pdf(
         "chunks": len(chunks)
     }
 
-
-# --------------------------------
-# SEMANTIC SEARCH
-# --------------------------------
 
 def _is_broad_paper_question(query: str) -> bool:
     """Recognize questions best answered by a paper's opening sections."""
@@ -288,8 +249,6 @@ def semantic_search(query: str, paper_id: int = None, limit: int = 5):
     if not broad:
         return candidates[:limit]
 
-    # For high-level questions, guarantee some opening-page context.
-    # We only use chunks indexed for the requested paper, never another paper.
     opening = []
     for doc, meta in zip(stored.get("documents", []), stored.get("metadatas", [])):
         meta = meta or {}
@@ -322,10 +281,6 @@ def semantic_search(query: str, paper_id: int = None, limit: int = 5):
     return chosen
 
 
-# --------------------------------
-# DELETE PAPER FROM CHROMADB
-# --------------------------------
-
 def delete_paper_embeddings(
     paper_id: int
 ):
@@ -344,9 +299,6 @@ def delete_paper_embeddings(
         "message": "Paper removed from ChromaDB",
         "paper_id": paper_id
     }
-    # --------------------------------
-# GET PAPER CHUNK COUNT
-# --------------------------------
 
 def get_paper_chunk_count(paper_id: int):
     """
@@ -363,11 +315,6 @@ def get_paper_chunk_count(paper_id: int):
     return len(
         results.get("ids", [])
     )
-
-
-# --------------------------------
-# CHECK IF PAPER IS INDEXED
-# --------------------------------
 
 def paper_is_indexed(paper_id: int):
     """
