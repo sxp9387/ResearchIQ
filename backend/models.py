@@ -13,9 +13,8 @@ from datetime import datetime
 from database import Base
 
 
-# ============================================================
+
 # USER
-# ============================================================
 
 class User(Base):
     __tablename__ = "users"
@@ -50,9 +49,8 @@ class User(Base):
     )
 
 
-# ============================================================
+
 # PAPER
-# ============================================================
 
 class Paper(Base):
     __tablename__ = "papers"
@@ -135,9 +133,8 @@ class Paper(Base):
     )
 
 
-# ============================================================
+
 # COLLECTION
-# ============================================================
 
 class Collection(Base):
     __tablename__ = "collections"
@@ -177,9 +174,8 @@ class Collection(Base):
     )
 
 
-# ============================================================
+
 # COLLECTION <-> PAPER RELATIONSHIP
-# ============================================================
 
 class CollectionPaper(Base):
     __tablename__ = "collection_papers"
@@ -212,10 +208,8 @@ class CollectionPaper(Base):
         back_populates="collections"
     )
 
-# ============================================================
-# TAG
-# ============================================================
 
+# TAG
 class Tag(Base):
     __tablename__ = "tags"
 
@@ -230,9 +224,8 @@ class Tag(Base):
     )
 
 
-# ============================================================
+
 # PAPER <-> TAG RELATIONSHIP
-# ============================================================
 
 class PaperTag(Base):
     __tablename__ = "paper_tags"
