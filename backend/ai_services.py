@@ -7,12 +7,6 @@ load_dotenv()
 from openai import OpenAI
 from pypdf import PdfReader
 
-
-
-# ============================================================
-# OPENAI SETUP
-# ============================================================
-
 def get_openai_client():
     """
     Create an OpenAI client using the OPENAI_API_KEY
