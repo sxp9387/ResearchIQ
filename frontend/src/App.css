@@ -31,9 +31,9 @@ button:disabled {
   background: #f5f7fb;
 }
 
-/* ========================================
+/* 
    SIDEBAR
-======================================== */
+ */
 
 .sidebar {
   width: 250px;
@@ -200,9 +200,8 @@ button:disabled {
   color: #778196;
 }
 
-/* ========================================
-   BUTTONS
-======================================== */
+ # BUTTONS
+
 
 .primary-button {
   border: none;
@@ -280,9 +279,8 @@ button:disabled {
   text-decoration: underline;
 }
 
-/* ========================================
-   DASHBOARD
-======================================== */
+
+ #  DASHBOARD
 
 .stats-grid {
   display: grid;
@@ -385,9 +383,8 @@ button:disabled {
   flex-shrink: 0;
 }
 
-/* ========================================
-   EMPTY STATE
-======================================== */
+
+ #  EMPTY STATE
 
 .empty-state {
   text-align: center;
@@ -418,9 +415,8 @@ button:disabled {
   font-size: 23px;
 }
 
-/* ========================================
-   SEARCH
-======================================== */
+
+#   SEARCH
 
 .search-panel {
   background: white;
@@ -532,9 +528,8 @@ button:disabled {
   border-color: #2563eb;
 }
 
-/* ========================================
-   COLLECTIONS
-======================================== */
+
+#   COLLECTIONS
 
 .create-card {
   background: white;
@@ -609,9 +604,8 @@ button:disabled {
   margin-top: 18px;
 }
 
-/* ========================================
-   PDF UPLOAD
-======================================== */
+
+ #  PDF UPLOAD
 
 .upload-card {
   max-width: 850px;
@@ -794,9 +788,9 @@ button:disabled {
   font-weight: 500;
 }
 
-/* ========================================
-   COMING SOON / AI
-======================================== */
+
+#   COMING SOON / AI
+
 
 .coming-soon {
   max-width: 700px;
@@ -826,9 +820,8 @@ button:disabled {
   font-size: 30px;
 }
 
-/* ========================================
-   SEMANTIC SEARCH
-======================================== */
+
+#   SEMANTIC SEARCH
 
 .semantic-search-card {
   background: white;
@@ -1037,9 +1030,9 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-/* ========================================
-   RESPONSIVE
-======================================== */
+
+#   RESPONSIVE
+
 
 @media (max-width: 1000px) {
   .stats-grid {
@@ -1185,9 +1178,8 @@ button:disabled {
   }
 }
 
-/* ========================================
-   LOGIN / REGISTER AUTHENTICATION
-======================================== */
+
+#   LOGIN / REGISTER AUTHENTICATION
 
 .auth-page {
   min-height: 100vh;
@@ -1339,9 +1331,8 @@ button:disabled {
   margin-top: 0;
 }
 
-/* ========================================
-   AUTH RESPONSIVE
-======================================== */
+
+ #  AUTH RESPONSIVE
 
 @media (max-width: 520px) {
   .auth-page {
