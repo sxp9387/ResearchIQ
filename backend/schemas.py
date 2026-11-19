@@ -3,9 +3,8 @@ from typing import Optional
 from datetime import datetime
 
 
-# ============================================================
+
 # USER SCHEMAS
-# ============================================================
 
 class UserRegister(BaseModel):
     name: str
@@ -29,19 +28,16 @@ class UserResponse(BaseModel):
     }
 
 
-# ============================================================
-# TOKEN SCHEMA
-# ============================================================
 
+# TOKEN SCHEMA
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str
     user: UserResponse
 
 
-# ============================================================
+
 # PAPER SCHEMAS
-# ============================================================
 
 class PaperCreate(BaseModel):
     title: str
@@ -64,10 +60,8 @@ class PaperResponse(PaperCreate):
     }
 
 
-# ============================================================
-# COLLECTION SCHEMAS
-# ============================================================
 
+# COLLECTION SCHEMAS
 class CollectionCreate(BaseModel):
     name: str
     description: Optional[str] = None
@@ -82,9 +76,8 @@ class CollectionResponse(CollectionCreate):
     }
 
 
-# ============================================================
+
 # ADD PAPER TO COLLECTION
-# ============================================================
 
 class AddPaperToCollection(BaseModel):
     paper_id: int
