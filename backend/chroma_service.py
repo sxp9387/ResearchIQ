@@ -129,6 +129,10 @@ def store_pdf(
     chunk_pages = []
     for page_number, page in enumerate(reader.pages, start=1):
         page_text = page.extract_text() or ""
+
+        # Remove unnecessary PDF line breaks and extra spaces.
+        page_text = " ".join(page_text.split())
+
         for chunk in chunk_text(page_text):
             chunks.append(chunk)
             chunk_pages.append(page_number)
@@ -192,6 +196,10 @@ def _is_broad_paper_question(query: str) -> bool:
         "main idea", "main topic", "about this paper", "about the paper",
         "purpose of", "research problem", "main finding", "main result",
         "summarize", "summary", "overview", "what does this paper",
+        "concept of", "concept behind", "main concept",
+        "what is this paper about", "what is the paper about",
+        "explain the paper", "explain this paper",
+        "central idea", "key idea", "research objective",
     ))
 
 
@@ -269,7 +277,18 @@ def semantic_search(query: str, paper_id: int = None, limit: int = 5):
             seen.add(key)
             chosen.append(item)
 
-    # Reserve up to two slots for abstract/introduction content.
+    # Prioritize opening chunks that mention the abstract or introduction.
+    def opening_priority(item):
+        text = item["text"].casefold()
+        if "abstract" in text:
+            return 0
+        if "introduction" in text:
+            return 1
+        return 2
+
+    opening.sort(key=opening_priority)
+
+    # Reserve up to two slots for the most useful opening sections.
     for item in opening[:min(2, limit)]:
         add(item)
     for item in candidates:
