@@ -1,4 +1,3 @@
-"""Search OpenAlex and Crossref, prioritizing exact-title matches and OA records."""
 import re
 import requests
 
@@ -46,7 +45,7 @@ def search_researchiq(query, crossref_search, limit=10):
     try:
         results.extend(search_openalex(query, 20))
     except (requests.RequestException, ValueError):
-        pass  # Crossref remains available when OpenAlex is down.
+        pass                                                     
     try:
         results.extend(crossref_search(query, limit=15))
     except (requests.RequestException, ValueError):

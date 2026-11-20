@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+sqlalchemy
+python-dotenv
+python-jose[cryptography]
+passlib[bcrypt]
+python-multipart
+email-validator
+requests
+httpx
+openai
+chromadb
+pypdf
+sentence-transformers

@@ -31,10 +31,6 @@ button:disabled {
   background: #f5f7fb;
 }
 
-/* 
-   SIDEBAR
- */
-
 .sidebar {
   width: 250px;
   min-height: 100vh;
@@ -122,10 +118,6 @@ button:disabled {
   border-top: 1px solid #263754;
   padding-top: 14px;
 }
-
-/* ========================================
-   MAIN
-======================================== */
 
 .main-area {
   margin-left: 250px;

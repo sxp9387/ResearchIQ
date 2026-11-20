@@ -1,4 +1,3 @@
-"""ResearchIQ authenticated tag endpoints. Include using build_tag_router(get_current_user)."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session

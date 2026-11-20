@@ -8,10 +8,10 @@ from openai import OpenAI
 from pypdf import PdfReader
 
 def get_openai_client():
-    """
-    Create an OpenAI client using the OPENAI_API_KEY
-    environment variable.
-    """
+       
+                                                    
+                         
+       
 
     api_key = os.getenv("OPENAI_API_KEY")
 
@@ -25,12 +25,12 @@ def get_openai_client():
 
 
 def search_crossref(query: str, limit: int = 10):
-    """
-    Search Crossref for research papers.
+       
+                                        
 
-    Results are converted into the standard paper
-    structure used throughout ResearchIQ.
-    """
+                                                 
+                                         
+       
 
     if not query or not query.strip():
         return []
@@ -189,16 +189,16 @@ def search_papers(
     query: str,
     limit: int = 10
 ):
-    """
-    Main ResearchIQ research-paper search function.
+       
+                                                   
 
-    ResearchIQ currently uses Crossref as the
-    external scholarly metadata provider.
+                                             
+                                         
 
-    Keeping this wrapper allows the external
-    provider to be changed later without changing
-    the rest of the application.
-    """
+                                            
+                                                 
+                                
+       
 
     return search_crossref(
         query=query,
@@ -209,9 +209,9 @@ def search_papers(
 def extract_pdf_text(
     pdf_path: str
 ):
-    """
-    Extract text from an uploaded research-paper PDF.
-    """
+       
+                                                     
+       
 
     if not pdf_path:
         raise ValueError(
@@ -256,12 +256,12 @@ def limit_context(
     text: str,
     max_characters: int = 30000
 ):
-    """
-    Limit how much PDF text is sent to OpenAI.
+       
+                                              
 
-    This keeps requests reasonably fast and prevents
-    extremely large PDFs from creating oversized prompts.
-    """
+                                                    
+                                                         
+       
 
     if not text:
         return ""
@@ -276,9 +276,9 @@ def generate_ai_response(
     user_prompt: str,
     max_tokens: int = 1000
 ):
-    """
-    Send a prompt to OpenAI and return generated text.
-    """
+       
+                                                      
+       
 
     client = get_openai_client()
 
@@ -319,10 +319,10 @@ def answer_research_question(
     context: str,
     paper_title: str = ""
 ):
-    """
-    Answer a question about a research paper using
-    retrieved sections from that paper.
-    """
+       
+                                                  
+                                       
+       
 
     if not question or not question.strip():
 
@@ -387,11 +387,11 @@ def answer_question(
     context: str,
     paper_title: str = ""
 ):
-    """
-    Compatibility function used by main.py.
+       
+                                           
 
-    Calls the main research-question answering function.
-    """
+                                                        
+       
 
     return answer_research_question(
         question=question,
@@ -405,14 +405,14 @@ def summarize_research_paper(
     paper_title: str = "",
     pdf_path: str = None
 ):
-    """
-    Generate an AI summary of a research paper.
+       
+                                               
 
-    The function supports either:
+                                 
 
-    1. context supplied directly, or
-    2. a PDF path supplied by main.py.
-    """
+                                    
+                                      
+       
 
 
     if pdf_path:
@@ -482,12 +482,12 @@ def compare_research_papers(
     paper_a_pdf_path: str = None,
     paper_b_pdf_path: str = None
 ):
-    """
-    Compare two research papers.
+       
+                                
 
-    Supports both the older argument names and the
-    argument names currently used by main.py.
-    """
+                                                  
+                                             
+       
 
 
     if paper_a_title:

@@ -19,13 +19,13 @@ embedding_model = None
 
 
 def get_embedding_model():
-    """
-    Load the embedding model only when it is
-    needed for the first time.
+       
+                                            
+                              
 
-    After loading, the same model stays in
-    memory and is reused.
-    """
+                                          
+                         
+       
 
     global embedding_model
 
@@ -42,10 +42,10 @@ def get_embedding_model():
     return embedding_model
 
 def extract_text_from_pdf(pdf_path: str):
-    """
-    Extract readable text from every page
-    of a PDF file.
-    """
+       
+                                         
+                  
+       
 
     reader = PdfReader(pdf_path)
 
@@ -65,11 +65,11 @@ def chunk_text(
     chunk_size: int = 1000,
     overlap: int = 200
 ):
-    """
-    Split research-paper text into overlapping
-    chunks so semantic search can retrieve
-    smaller relevant passages.
-    """
+       
+                                              
+                                          
+                              
+       
 
     if not text:
         return []
@@ -106,7 +106,7 @@ def chunk_text(
         if chunk:
             chunks.append(chunk)
 
-        # Stop after the final chunk.
+                                     
         if end >= text_length:
             break
 
@@ -118,11 +118,11 @@ def store_pdf(
     pdf_path: str,
     paper_id: int
 ):
-    """
-    Extract text from an uploaded PDF,
-    split it into chunks, generate embeddings,
-    and store everything in ChromaDB.
-    """
+       
+                                      
+                                              
+                                     
+       
 
     reader = PdfReader(pdf_path)
     chunks = []
@@ -130,7 +130,7 @@ def store_pdf(
     for page_number, page in enumerate(reader.pages, start=1):
         page_text = page.extract_text() or ""
 
-        # Remove unnecessary PDF line breaks and extra spaces.
+                                                              
         page_text = " ".join(page_text.split())
 
         for chunk in chunk_text(page_text):
@@ -189,7 +189,7 @@ def store_pdf(
 
 
 def _is_broad_paper_question(query: str) -> bool:
-    """Recognize questions best answered by a paper's opening sections."""
+                                                                          
     question = query.casefold()
     return any(phrase in question for phrase in (
         "main contribution", "key contribution", "contributions of",
@@ -204,7 +204,7 @@ def _is_broad_paper_question(query: str) -> bool:
 
 
 def _looks_like_references(text: str) -> bool:
-    """Heuristic only; do not treat reference-like text as primary evidence."""
+                                                                               
     import re
     sample = text[:650].casefold()
     if re.search(r"(^|\n)\s*(references|bibliography)\s*(\n|$)", sample):
@@ -216,11 +216,11 @@ def _looks_like_references(text: str) -> bool:
 
 
 def semantic_search(query: str, paper_id: int = None, limit: int = 5):
-    """Find relevant chunks, including the abstract for broad paper questions.
+                                                                              
 
-    Keeps the original return structure used by main.py:
-    [{"text": ..., "metadata": ..., "distance": ...}, ...].
-    """
+                                                        
+                                                           
+       
     if not query or not query.strip():
         raise ValueError("Search query cannot be empty.")
     if limit < 1:
@@ -277,7 +277,7 @@ def semantic_search(query: str, paper_id: int = None, limit: int = 5):
             seen.add(key)
             chosen.append(item)
 
-    # Prioritize opening chunks that mention the abstract or introduction.
+                                                                          
     def opening_priority(item):
         text = item["text"].casefold()
         if "abstract" in text:
@@ -288,13 +288,13 @@ def semantic_search(query: str, paper_id: int = None, limit: int = 5):
 
     opening.sort(key=opening_priority)
 
-    # Reserve up to two slots for the most useful opening sections.
+                                                                   
     for item in opening[:min(2, limit)]:
         add(item)
     for item in candidates:
         if not _looks_like_references(item["text"]):
             add(item)
-    # Fallback if the PDF has no other available content.
+                                                         
     for item in candidates:
         add(item)
     return chosen
@@ -303,10 +303,10 @@ def semantic_search(query: str, paper_id: int = None, limit: int = 5):
 def delete_paper_embeddings(
     paper_id: int
 ):
-    """
-    Remove all ChromaDB chunks belonging
-    to a specific research paper.
-    """
+       
+                                        
+                                 
+       
 
     collection.delete(
         where={
@@ -320,10 +320,10 @@ def delete_paper_embeddings(
     }
 
 def get_paper_chunk_count(paper_id: int):
-    """
-    Return the number of ChromaDB chunks
-    stored for a specific paper.
-    """
+       
+                                        
+                                
+       
 
     results = collection.get(
         where={
@@ -336,9 +336,9 @@ def get_paper_chunk_count(paper_id: int):
     )
 
 def paper_is_indexed(paper_id: int):
-    """
-    Check whether a paper has embeddings
-    stored in ChromaDB.
-    """
+       
+                                        
+                       
+       
 
     return get_paper_chunk_count(paper_id) > 0

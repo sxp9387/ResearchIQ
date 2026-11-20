@@ -1,7 +1,3 @@
-"""Find and download publicly available research PDFs for ResearchIQ.
-Uses OpenAlex DOI metadata, with direct support for arXiv paper links.
-Does not bypass paywalls or require an API key.
-"""
 import ipaddress
 import os
 import re
@@ -16,7 +12,8 @@ HEADERS = {"User-Agent": "ResearchIQ/1.0 (academic research project)", "Accept":
 
 
 class NoOpenAccessPDF(Exception):
-    """A suitable publicly accessible PDF was not found."""
+    pass
+                                                           
 
 
 def extract_doi(paper_url):
@@ -103,7 +100,7 @@ def _download_pdf(url):
 
 
 def download_open_access_pdf(paper_url):
-    """Return (temporary_pdf_path, source_url) for a paper URL/DOI."""
+                                                                      
     candidates = []
     arxiv = _arxiv_pdf_url(paper_url)
     if arxiv:

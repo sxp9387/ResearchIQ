@@ -61,6 +61,7 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://127.0.0.1:5174",
     ],
+    allow_origin_regex=r"https://[a-zA-Z0-9-]+\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -89,10 +90,10 @@ security = HTTPBearer()
 def hash_password(
     password: str
 ):
-    """
-    Hash a password before saving it
-    to the database.
-    """
+       
+                                    
+                    
+       
 
     return password_context.hash(
         password
@@ -103,10 +104,10 @@ def verify_password(
     plain_password: str,
     hashed_password: str
 ):
-    """
-    Compare a login password with the
-    password hash stored in the database.
-    """
+       
+                                     
+                                         
+       
 
     return password_context.verify(
         plain_password,
@@ -115,14 +116,14 @@ def verify_password(
 
 
 
-# JWT TOKEN
+           
 
 def create_access_token(
     user_id: int
 ):
-    """
-    Create a JWT access token for a user.
-    """
+       
+                                         
+       
 
     expiration = (
         datetime.now(timezone.utc)
@@ -143,7 +144,7 @@ def create_access_token(
     )
 
 
-# GET CURRENT USER 
+                   
 
 
 def get_current_user(
@@ -151,10 +152,10 @@ def get_current_user(
     = Depends(security),
     db: Session = Depends(get_db)
 ):
-    """
-    Validate a JWT token and return the
-    currently logged-in user.
-    """
+       
+                                       
+                             
+       
 
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -206,7 +207,7 @@ from researchiq_tag_routes import build_tag_router
 app.include_router(build_tag_router(get_current_user))
 
 
-# ROOT / HEALTH
+               
 
 @app.get("/")
 def root():
@@ -228,7 +229,7 @@ def health_check():
 
 
 
-# USER REGISTRATION
+                   
 
 
 @app.post(
@@ -239,9 +240,9 @@ def register_user(
     user: schemas.UserRegister,
     db: Session = Depends(get_db)
 ):
-    """
-    Register a new ResearchIQ account.
-    """
+       
+                                      
+       
 
     name = user.name.strip()
     email = user.email.strip().lower()
@@ -307,7 +308,7 @@ def register_user(
         "user": new_user
     }
 
-# USER LOGIN
+            
 
 @app.post(
     "/auth/login",
@@ -317,9 +318,9 @@ def login_user(
     user: schemas.UserLogin,
     db: Session = Depends(get_db)
 ):
-    """
-    Log an existing ResearchIQ user in.
-    """
+       
+                                       
+       
 
     email = user.email.strip().lower()
 
@@ -363,7 +364,7 @@ def login_user(
     }
 
 
-# CURRENT USER
+              
 
 @app.get(
     "/auth/me",
@@ -373,15 +374,15 @@ def get_logged_in_user(
     current_user: models.User
     = Depends(get_current_user)
 ):
-    """
-    Return information about the
-    currently authenticated user.
-    """
+       
+                                
+                                 
+       
 
     return current_user
 
 
-# COLLECTION MANAGEMENT
+                       
 
 def _owned_collection(collection_id: int, db: Session, user_id: int):
     collection = db.query(models.Collection).filter(
@@ -451,7 +452,7 @@ def delete_collection(
     return {"message": "Collection deleted successfully"}
 
 
-# PAPER MANAGEMENT
+                  
 
 @app.post("/papers", response_model=schemas.PaperResponse)
 def create_paper(
@@ -459,7 +460,7 @@ def create_paper(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    # PDF paths must be established by the authenticated upload route.
+                                                                      
     new_paper = models.Paper(
         title=paper.title,
         authors=paper.authors,
@@ -535,7 +536,7 @@ def delete_paper(
     return {"message": "Paper deleted successfully"}
 
 
-# COLLECTION PAPERS
+                   
 
 @app.post("/collections/{collection_id}/papers")
 def add_paper_to_collection(
@@ -597,7 +598,7 @@ def remove_paper_from_collection(
     return {"message": "Paper removed from collection successfully"}
 
 
-# AUTOMATIC OPEN-ACCESS PDF IMPORT
+                                  
 
 @app.post("/papers/{paper_id}/import-open-access")
 def import_open_access_paper(
@@ -619,10 +620,10 @@ def import_open_access_paper(
     destination = None
     try:
         temp_path, source_url = open_access_service.download_open_access_pdf(paper.url)
-        # Keep files unique to this paper; do not overwrite the user's uploaded PDF.
+                                                                                    
         os.makedirs("uploads", exist_ok=True)
         destination = os.path.join("uploads", f"open_access_paper_{paper_id}.pdf")
-        # Validate and index before recording the PDF path in SQLite.
+                                                                     
         result = chroma_service.store_pdf(temp_path, paper_id)
         shutil.move(temp_path, destination)
         temp_path = None
@@ -648,7 +649,7 @@ def import_open_access_paper(
             os.remove(temp_path)
 
 
-# RESEARCH PAPER SEARCH
+                       
 
 @app.get(
     "/search"
@@ -687,9 +688,9 @@ def search_papers(
         )
 
 
-# ============================================================
-# PDF UPLOAD
-# ============================================================
+                                                              
+            
+                                                              
 
 UPLOAD_DIR = "uploads"
 
@@ -709,10 +710,10 @@ def upload_pdf(
     current_user: models.User = Depends(get_current_user)
 ):
 
-    # Only the paper owner may upload or overwrite its PDF.
+                                                           
     paper = _owned_paper(paper_id, db, current_user.id)
 
-    # Validate filename.
+                        
     if not file.filename:
 
         raise HTTPException(
@@ -720,7 +721,7 @@ def upload_pdf(
             detail="No file was selected"
         )
 
-    # Only PDF files are allowed.
+                                 
     if not file.filename.lower().endswith(
         ".pdf"
     ):
@@ -748,7 +749,7 @@ def upload_pdf(
 
     try:
 
-        # Save the PDF.
+                       
         with open(
             file_path,
             "wb"
@@ -759,7 +760,7 @@ def upload_pdf(
                 buffer
             )
 
-        # Process PDF and store embeddings.
+                                           
         chroma_result = (
             chroma_service.store_pdf(
                 pdf_path=file_path,
@@ -767,8 +768,8 @@ def upload_pdf(
             )
         )
 
-        # Save PDF path after successful
-        # Chroma processing.
+                                        
+                            
         paper.pdf_path = file_path
 
         db.commit()
@@ -803,9 +804,9 @@ def upload_pdf(
         )
 
 
-# ============================================================
-# SEMANTIC SEARCH
-# ============================================================
+                                                              
+                 
+                                                              
 
 @app.get(
     "/semantic-search"
@@ -817,11 +818,11 @@ def semantic_search_paper(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    """
-    Search inside an uploaded research paper
-    using SentenceTransformer embeddings
-    and ChromaDB.
-    """
+       
+                                            
+                                        
+                 
+       
 
     if not q.strip():
 
@@ -884,9 +885,9 @@ def semantic_search_paper(
         )
 
 
-# ============================================================
-# AI RESEARCH ASSISTANT REQUEST MODELS
-# ============================================================
+                                                              
+                                      
+                                                              
 
 class AIQuestionRequest(
     BaseModel
@@ -908,17 +909,17 @@ class AICompareRequest(
     paper_b_id: int
 
 
-# ============================================================
-# AI HELPER - LOAD FUNCTION
-# ============================================================
+                                                              
+                           
+                                                              
 
 def _get_ai_function(
     function_name: str
 ):
-    """
-    Load an AI service function only when
-    its endpoint is used.
-    """
+       
+                                         
+                         
+       
 
     import ai_services
 
@@ -941,19 +942,19 @@ def _get_ai_function(
     return function
 
 
-# ============================================================
-# AI HELPER - REQUIRE UPLOADED PAPER
-# ============================================================
+                                                              
+                                    
+                                                              
 
 def _require_uploaded_paper(
     paper_id: int,
     db: Session,
     user_id: int
 ):
-    """
-    Make sure a paper exists and has
-    an uploaded PDF.
-    """
+       
+                                    
+                    
+       
 
     paper = _owned_paper(paper_id, db, user_id)
 
@@ -970,17 +971,17 @@ def _require_uploaded_paper(
     return paper
 
 
-# ============================================================
-# AI HELPER - SOURCES TO CONTEXT
-# ============================================================
+                                                              
+                                
+                                                              
 
 def _sources_to_context(
     sources
 ):
-    """
-    Convert ChromaDB search results into
-    context text that OpenAI can use.
-    """
+       
+                                        
+                                     
+       
 
     context_parts = []
 
@@ -1005,9 +1006,9 @@ def _sources_to_context(
     )
 
 
-# ============================================================
-# AI Q&A
-# ============================================================
+                                                              
+        
+                                                              
 
 @app.post(
     "/ai/ask"
@@ -1017,10 +1018,10 @@ def ask_paper_question(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    """
-    Answer a question using relevant sections
-    retrieved from the selected research paper.
-    """
+       
+                                             
+                                               
+       
 
     question = request.question.strip()
 
@@ -1041,7 +1042,7 @@ def ask_paper_question(
 
     try:
 
-        # Retrieve relevant PDF sections.
+                                         
         sources = (
             chroma_service.semantic_search(
                 query=question,
@@ -1064,7 +1065,7 @@ def ask_paper_question(
             sources
         )
 
-        # Include verified paper metadata alongside retrieved PDF text.
+                                                                       
         paper_metadata = (
             f"Paper title: {paper.title or 'Unknown'}\n"
             f"Authors: {paper.authors or 'Unknown'}\n"
@@ -1129,9 +1130,9 @@ def ask_paper_question(
         )
 
 
-# ============================================================
-# AI PAPER SUMMARIZATION
-# ============================================================
+                                                              
+                        
+                                                              
 
 @app.post(
     "/ai/summarize"
@@ -1141,10 +1142,10 @@ def summarize_paper(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    """
-    Generate an AI summary using sections
-    retrieved from the uploaded PDF.
-    """
+       
+                                         
+                                    
+       
 
     paper = _require_uploaded_paper(
         request.paper_id,
@@ -1220,9 +1221,9 @@ def summarize_paper(
         )
 
 
-# ============================================================
-# AI PAPER COMPARISON
-# ============================================================
+                                                              
+                     
+                                                              
 
 @app.post(
     "/ai/compare"
@@ -1232,10 +1233,10 @@ def compare_papers_endpoint(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    """
-    Compare two uploaded research papers
-    using their indexed PDF content.
-    """
+       
+                                        
+                                    
+       
 
     if (
         request.paper_a_id
@@ -1263,7 +1264,7 @@ def compare_papers_endpoint(
 
     try:
 
-        # Retrieve broad content from paper A.
+                                              
         sources_a = (
             chroma_service.semantic_search(
                 query=(
@@ -1275,7 +1276,7 @@ def compare_papers_endpoint(
             )
         )
 
-        # Retrieve broad content from paper B.
+                                              
         sources_b = (
             chroma_service.semantic_search(
                 query=(
