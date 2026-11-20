@@ -12,3 +12,4 @@ openai
 chromadb
 pypdf
 sentence-transformers
+bcrypt==4.0.1
