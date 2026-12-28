@@ -68,10 +68,13 @@ app.add_middleware(
 )
 
 
-SECRET_KEY = os.getenv(
-    "JWT_SECRET_KEY",
-    "researchiq-development-secret-key"
-)
+SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+
+if not SECRET_KEY:
+    raise RuntimeError(
+        "JWT_SECRET_KEY is not set. Copy backend/.env.example to "
+        "backend/.env and set it to a long random value."
+    )
 
 ALGORITHM = "HS256"
 
