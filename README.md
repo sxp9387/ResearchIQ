@@ -65,7 +65,7 @@ The platform combines research paper discovery, collection management, PDF proce
 
 ## Project Structure
 
-text
+```text
 ResearchIQ/
 ├── backend/
 │   ├── main.py
@@ -77,7 +77,9 @@ ResearchIQ/
 │   ├── open_access_service.py
 │   ├── research_search_service.py
 │   ├── researchiq_tag_routes.py
-│   └── requirements.txt
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── tests/
 │
 ├── frontend/
 │   ├── public/
@@ -90,7 +92,7 @@ ResearchIQ/
 │   └── vite.config.js
 │
 └── README.md
-
+```
 
 Runtime directories such as `venv/`, `node_modules/`, `uploads/`, and `chroma_db/` are excluded from this simplified structure.
 
@@ -107,51 +109,53 @@ Make sure the following are installed:
 
 ### 1. Clone the Repository
 
-bash
-git clone https://github.com/Pratik-ax/ResearchIQ.git
+```bash
+git clone https://github.com/sxp9387/ResearchIQ.git
 cd ResearchIQ
-
+```
 
 ### 2. Backend Setup
 
 Navigate to the backend directory:
 
-bash
+```bash
 cd backend
-
+```
 
 Create a Python virtual environment:
 
-bash
+```bash
 python3 -m venv venv
-
+```
 
 Activate it on Linux or WSL:
 
-bash
+```bash
 source venv/bin/activate
-
+```
 
 Install the required dependencies:
 
-bash
+```bash
 pip install -r requirements.txt
+```
 
+Copy the example environment file:
 
-Create a `.env` file inside the `backend` directory and configure the environment variables required by the application.
+```bash
+cp .env.example .env
+```
 
-Example:
+Then fill in `backend/.env`:
 
-env
-OPENAI_API_KEY=your_openai_api_key
-JWT_SECRET_KEY=your_secure_random_secret
-
+- `JWT_SECRET_KEY` is required, and the server will not start without it. The file includes a command to generate one.
+- `OPENAI_API_KEY` is only needed for the AI Assistant.
 
 Start the backend server:
 
-bash
+```bash
 python -m uvicorn main:app --reload
-
+```
 
 The backend should be available at:
 
@@ -165,27 +169,38 @@ http://127.0.0.1:8000/docs
 
 Open a second terminal and navigate to the frontend directory:
 
-bash
+```bash
 cd frontend
-
+```
 
 Install dependencies:
 
-bash
+```bash
 npm install
-
+```
 
 Start the development server:
 
-bash
+```bash
 npm run dev
-
+```
 
 Open the local URL displayed by Vite, typically:
 
 http://localhost:5173
 
-Note: The frontend currently uses a local backend URL. Update the API configuration when deploying the frontend and backend to separate hosting services.
+The frontend calls `http://127.0.0.1:8000` by default. Set `VITE_API_URL` to use a different backend.
+
+## Running the Tests
+
+From the `backend` directory, with the virtual environment active:
+
+```bash
+pip install pytest
+pytest tests
+```
+
+The tests use a temporary database and a stand-in for ChromaDB, so they need no API key or model download. To check the frontend, run `npm run lint` and `npm run build` in `frontend`.
 
 ## How ResearchIQ Works
 
@@ -199,6 +214,7 @@ Note: The frontend currently uses a local backend URL. Update the API configurat
 
 ## System Architecture
 
+```text
               User
                |
                v
@@ -220,6 +236,7 @@ Note: The frontend currently uses a local backend URL. Update the API configurat
       +--------+
                |
           PDF Processing
+```
 
 The frontend communicates with FastAPI through REST API endpoints. SQLite manages application data, while ChromaDB stores vector representations of research paper content. The AI Assistant uses retrieved document context to support research-related questions and analysis.
 
