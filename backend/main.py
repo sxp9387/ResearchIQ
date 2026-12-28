@@ -1030,8 +1030,11 @@ def _sources_to_context(
 
         if text:
 
+            page = (source.get("metadata") or {}).get("page_number")
+            label = f"Section {index} (page {page})" if page else f"Section {index}"
+
             context_parts.append(
-                f"Section {index}:\n{text}"
+                f"{label}:\n{text}"
             )
 
     return "\n\n".join(
