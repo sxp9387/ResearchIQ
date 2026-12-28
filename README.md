@@ -277,6 +277,10 @@ ResearchIQ was developed as a senior design project to explore the integration o
 
 The project's goal is to reduce the time researchers spend managing and reviewing academic literature by providing an integrated research assistant.
 
+### Team
+
+ResearchIQ was built by a team of four at UT Arlington. We worked together across the backend, frontend and AI features. Shared work was often committed from one teammate's account, so the commit history does not show everyone's contributions.
+
 ## License
 
 This project is intended for academic and educational use. No open-source license has been specified.
