@@ -688,6 +688,7 @@ function App() {
         }
     };
     const uploadedPapers = savedPapers.filter((paper) => paper.pdf_path);
+    const favoriteCount = savedPapers.filter((paper) => paper.is_starred).length;
     const visiblePapers = savedPapers
         .filter((paper) => paperFilter === "all" ||
         (paperFilter === "starred" && paper.is_starred) ||
@@ -937,11 +938,11 @@ function App() {
                 </div>
 
                 <div className="stat-card">
-                  <div className="stat-icon">✦</div>
+                  <div className="stat-icon">★</div>
 
                   <div>
-                    <span>AI Chats</span>
-                    <h2>0</h2>
+                    <span>Favorites</span>
+                    <h2>{favoriteCount}</h2>
                   </div>
                 </div>
               </div>
@@ -1242,6 +1243,7 @@ function App() {
                           {semanticResults.map((result, index) => {
                         const chunkIndex = result.metadata
                             ?.chunk_index;
+                        const pageNumber = result.metadata?.page_number;
                         const distance = formatDistance(result.distance);
                         return (<div className="semantic-result-card" key={`semantic-result-${index}`}>
                                   <div className="semantic-result-top">
@@ -1256,6 +1258,8 @@ function App() {
                                       </h3>
 
                                       <div className="paper-meta">
+                                        {pageNumber && <span>Page {pageNumber}</span>}
+
                                         {chunkIndex !==
                                 undefined &&
                                 chunkIndex !==
@@ -1741,14 +1745,23 @@ function App() {
             </>)}
 
           
-          {activePage === "profile" && (<div className="coming-soon panel">
-              <div className="large-feature-icon">
-                ○
-              </div>
+          {activePage === "profile" && (<div className="panel profile-card">
+              <div className="large-feature-icon">{avatarLetter}</div>
 
-              <h1>Profile</h1>
+              <h1>{displayName}</h1>
+              <p>{currentUser.email}</p>
 
-              <p>ResearchIQ user profile.</p>
+              <dl className="profile-details">
+                {currentUser.created_at && (<div>
+                    <dt>Member since</dt>
+                    <dd>{new Date(currentUser.created_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</dd>
+                  </div>)}
+                <div><dt>Saved papers</dt><dd>{savedPapers.length}</dd></div>
+                <div><dt>Uploaded PDFs</dt><dd>{uploadedPapers.length}</dd></div>
+                <div><dt>Favorites</dt><dd>{favoriteCount}</dd></div>
+                <div><dt>Collections</dt><dd>{collections.length}</dd></div>
+                <div><dt>Tags</dt><dd>{tags.length}</dd></div>
+              </dl>
             </div>)}
         </main>
       </div>
