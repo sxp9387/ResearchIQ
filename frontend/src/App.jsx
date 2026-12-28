@@ -27,6 +27,12 @@ function errorText(error, fallback) {
     }
     return (Array.isArray(detail) && detail[0]?.msg) || fallback;
 }
+function SidebarButton({ page, icon, activePage, onNavigate, children }) {
+    return (<button className={`nav-item ${activePage === page ? "active" : ""}`} type="button" onClick={() => onNavigate(page)}>
+      <span className="nav-icon">{icon}</span>
+      <span>{children}</span>
+    </button>);
+}
 function App() {
     const [authMode, setAuthMode] = useState("login");
     const [authName, setAuthName] = useState("");
@@ -237,7 +243,7 @@ function App() {
         window.addEventListener("researchiq:session-expired", handleExpired);
         return () => window.removeEventListener("researchiq:session-expired", handleExpired);
     }, [logout]);
-    const loadCollections = async () => {
+    const loadCollections = useCallback(async () => {
         try {
             const response = await axios.get(`${API}/collections`);
             setCollections(response.data);
@@ -245,27 +251,8 @@ function App() {
         catch (error) {
             console.error("Error loading collections:", error);
         }
-    };
-    const loadSavedPapers = async () => {
-        try {
-            const response = await axios.get(`${API}/papers`);
-            setSavedPapers(response.data);
-            await loadPaperTags(response.data);
-        }
-        catch (error) {
-            console.error("Error loading papers:", error);
-        }
-    };
-    const loadTags = async () => {
-        try {
-            const response = await axios.get(`${API}/tags`);
-            setTags(Array.isArray(response.data) ? response.data : response.data.tags || []);
-        }
-        catch (error) {
-            setTagNotice(errorText(error, "Could not load tags."));
-        }
-    };
-    const loadPaperTags = async (paperList) => {
+    }, []);
+    const loadPaperTags = useCallback(async (paperList) => {
         const results = await Promise.allSettled(paperList.map((paper) => axios.get(`${API}/tags/papers/${paper.id}`)));
         const next = {};
         paperList.forEach((paper, index) => {
@@ -275,7 +262,26 @@ function App() {
             }
         });
         setPaperTags(next);
-    };
+    }, []);
+    const loadSavedPapers = useCallback(async () => {
+        try {
+            const response = await axios.get(`${API}/papers`);
+            setSavedPapers(response.data);
+            await loadPaperTags(response.data);
+        }
+        catch (error) {
+            console.error("Error loading papers:", error);
+        }
+    }, [loadPaperTags]);
+    const loadTags = useCallback(async () => {
+        try {
+            const response = await axios.get(`${API}/tags`);
+            setTags(Array.isArray(response.data) ? response.data : response.data.tags || []);
+        }
+        catch (error) {
+            setTagNotice(errorText(error, "Could not load tags."));
+        }
+    }, []);
     const createTag = async (event) => {
         event.preventDefault();
         if (!newTagName.trim())
@@ -346,11 +352,13 @@ function App() {
     };
     useEffect(() => {
         if (token) {
+            // The loaders only set state after their request resolves.
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             loadCollections();
             loadSavedPapers();
             loadTags();
         }
-    }, [token]);
+    }, [token, loadCollections, loadSavedPapers, loadTags]);
     const createCollection = async (e) => {
         e.preventDefault();
         if (!name.trim())
@@ -718,13 +726,10 @@ function App() {
         const end = boundary > 140 ? boundary + 1 : 320;
         return cleaned.slice(0, end).trimEnd() + "…";
     };
-    const SidebarButton = ({ page, icon, children }) => (<button className={`nav-item ${activePage === page ? "active" : ""}`} onClick={() => {
-            setActivePage(page);
-            setSelectedCollection(null);
-        }}>
-      <span className="nav-icon">{icon}</span>
-      <span>{children}</span>
-    </button>);
+    const navigate = (page) => {
+        setActivePage(page);
+        setSelectedCollection(null);
+    };
     if (!token || !currentUser) {
         return (<div className="auth-page">
         <div className="auth-card">
@@ -822,37 +827,37 @@ function App() {
         </div>
 
         <nav>
-          <SidebarButton page="dashboard" icon="▦">
+          <SidebarButton activePage={activePage} onNavigate={navigate} page="dashboard" icon="▦">
             Dashboard
           </SidebarButton>
 
-          <SidebarButton page="search" icon="⌕">
+          <SidebarButton activePage={activePage} onNavigate={navigate} page="search" icon="⌕">
             Search Papers
           </SidebarButton>
 
-          <SidebarButton page="semantic" icon="◎">
+          <SidebarButton activePage={activePage} onNavigate={navigate} page="semantic" icon="◎">
             Semantic Search
           </SidebarButton>
 
-          <SidebarButton page="collections" icon="▣">
+          <SidebarButton activePage={activePage} onNavigate={navigate} page="collections" icon="▣">
             Collections
           </SidebarButton>
 
-          <SidebarButton page="papers" icon="▤">
+          <SidebarButton activePage={activePage} onNavigate={navigate} page="papers" icon="▤">
             My Papers
           </SidebarButton>
 
-          <SidebarButton page="upload" icon="↑">
+          <SidebarButton activePage={activePage} onNavigate={navigate} page="upload" icon="↑">
             Upload PDF
           </SidebarButton>
 
-          <SidebarButton page="ai" icon="✦">
+          <SidebarButton activePage={activePage} onNavigate={navigate} page="ai" icon="✦">
             AI Assistant
           </SidebarButton>
         </nav>
 
         <div className="sidebar-bottom">
-          <SidebarButton page="profile" icon="○">
+          <SidebarButton activePage={activePage} onNavigate={navigate} page="profile" icon="○">
             Profile
           </SidebarButton>
 
