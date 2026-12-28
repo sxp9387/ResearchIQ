@@ -76,6 +76,7 @@ function App() {
     const [searchQuery, setSearchQuery] = useState("");
     const [searchResults, setSearchResults] = useState([]);
     const [searching, setSearching] = useState(false);
+    const [searchMessage, setSearchMessage] = useState("");
     const [collectionChoices, setCollectionChoices] = useState({});
     const [semanticPaperId, setSemanticPaperId] = useState("");
     const [semanticQuery, setSemanticQuery] = useState("");
@@ -209,6 +210,8 @@ function App() {
         setViewerPaper(null);
         setViewerUrl(null);
         setSearchQuery("");
+        setSearchMessage("");
+        setCollectionChoices({});
         setSemanticPaperId("");
         setSemanticQuery("");
         setSemanticMessage("");
@@ -403,15 +406,22 @@ function App() {
         try {
             setSearching(true);
             setSearchResults([]);
+            setCollectionChoices({});
+            setSearchMessage("");
+            setAnalysisNotice("");
             const response = await axios.get(`${API}/search`, {
                 params: {
                     q: searchQuery,
                 },
             });
-            setSearchResults(response.data.results || []);
+            const results = response.data.results || [];
+            setSearchResults(results);
+            if (results.length === 0) {
+                setSearchMessage("No papers matched your search. Try different keywords.");
+            }
         }
         catch (error) {
-            console.error("Error searching papers:", error);
+            setSearchMessage(errorText(error, "Search failed. Please try again."));
         }
         finally {
             setSearching(false);
@@ -452,12 +462,9 @@ function App() {
             setSemanticSearching(false);
         }
     };
-    const addPaperToCollection = async (paper, index) => {
+    const savePaper = async (paper, index) => {
         const collectionId = collectionChoices[index];
-        if (!collectionId) {
-            alert("Please choose a collection first.");
-            return;
-        }
+        setAnalysisNotice("");
         try {
             const createResponse = await axios.post(`${API}/papers`, {
                 title: paper.title,
@@ -468,20 +475,17 @@ function App() {
                 url: paper.url || null,
                 pdf_path: paper.pdf_path || null,
             });
-            const createdPaper = createResponse.data;
-            await axios.post(`${API}/collections/${collectionId}/papers`, {
-                paper_id: createdPaper.id,
-            });
-            alert("Paper added to collection!");
-            await loadSavedPapers();
-            if (selectedCollection &&
-                Number(selectedCollection.id) === Number(collectionId)) {
-                await openCollection(selectedCollection);
+            if (collectionId) {
+                await axios.post(`${API}/collections/${collectionId}/papers`, {
+                    paper_id: createResponse.data.id,
+                });
             }
+            const collection = collections.find((item) => String(item.id) === String(collectionId));
+            setAnalysisNotice(`Saved "${paper.title}" to ${collection ? collection.name : "My Papers"}.`);
+            await loadSavedPapers();
         }
         catch (error) {
-            console.error("Error adding paper:", error);
-            alert("Could not add paper to collection.");
+            setAnalysisNotice(errorText(error, "Could not save this paper."));
         }
     };
     const analyzeSavedPaper = async (paper) => {
@@ -993,7 +997,7 @@ function App() {
 
                   <p>
                     Search academic research papers using
-                    OpenAlex.
+                    OpenAlex and Crossref.
                   </p>
                 </div>
               </div>
@@ -1010,6 +1014,8 @@ function App() {
                 </form>
               </div>
 
+              {searchMessage && <div className="semantic-message" role="status">{searchMessage}</div>}
+
               {searchResults.length > 0 && (<div className="results-heading">
                   <h3>
                     Search Results (
@@ -1023,14 +1029,6 @@ function App() {
               <div className="results-list">
                 {searchResults.map((paper, index) => (<div className="paper-card" key={`${paper.title}-${index}`}>
                     <div className="paper-content">
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-                        <button type="button" className="outline-button" disabled={flagSavingId === paper.id} onClick={() => updatePaperFlag(paper, "is_starred")}>
-                          {paper.is_starred ? "★ Favorited" : "☆ Favorite"}
-                        </button>
-                        <button type="button" className="outline-button" disabled={flagSavingId === paper.id} onClick={() => updatePaperFlag(paper, "is_pinned")}>
-                          {paper.is_pinned ? "📌 Pinned" : "Pin paper"}
-                        </button>
-                      </div>
                       <h3>{paper.title}</h3>
                       <p className="authors">
                         {paper.authors ||
@@ -1059,7 +1057,7 @@ function App() {
                     [index]: e.target.value,
                 })}>
                           <option value="">
-                            Choose Collection
+                            No collection
                           </option>
 
                           {collections.map((collection) => (<option key={collection.id} value={collection.id}>
@@ -1067,7 +1065,7 @@ function App() {
                               </option>))}
                         </select>
 
-                        <button className="primary-button small" type="button" onClick={() => addPaperToCollection(paper, index)}>
+                        <button className="primary-button small" type="button" onClick={() => savePaper(paper, index)}>
                           Save Paper
                         </button>
                         <button className="outline-button" type="button" disabled={analyzingSearchIndex !== null || analyzingPaperId !== null} onClick={() => analyzeSearchResult(paper, index)}>
