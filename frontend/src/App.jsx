@@ -50,6 +50,7 @@ function App() {
     const [viewerLoading, setViewerLoading] = useState(false);
     const [viewerError, setViewerError] = useState("");
     const [collections, setCollections] = useState([]);
+    const [collectionNotice, setCollectionNotice] = useState("");
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [selectedCollection, setSelectedCollection] = useState(null);
@@ -104,6 +105,7 @@ function App() {
     const [tagBusy, setTagBusy] = useState(false);
     const [tagNotice, setTagNotice] = useState("");
     const [flagSavingId, setFlagSavingId] = useState(null);
+    const [deletingPaperId, setDeletingPaperId] = useState(null);
     const [analyzingPaperId, setAnalyzingPaperId] = useState(null);
     const [analyzingSearchIndex, setAnalyzingSearchIndex] = useState(null);
     const [analysisNotice, setAnalysisNotice] = useState("");
@@ -207,6 +209,7 @@ function App() {
         setTagFilter("all");
         setTagNotice("");
         setPaperFilter("all");
+        setCollectionNotice("");
         setViewerPaper(null);
         setViewerUrl(null);
         setSearchQuery("");
@@ -352,6 +355,7 @@ function App() {
         e.preventDefault();
         if (!name.trim())
             return;
+        setCollectionNotice("");
         try {
             await axios.post(`${API}/collections`, {
                 name,
@@ -362,10 +366,13 @@ function App() {
             await loadCollections();
         }
         catch (error) {
-            console.error("Error creating collection:", error);
+            setCollectionNotice(errorText(error, "Could not create collection."));
         }
     };
     const deleteCollection = async (id) => {
+        if (!window.confirm("Delete this collection? Its papers stay in My Papers."))
+            return;
+        setCollectionNotice("");
         try {
             await axios.delete(`${API}/collections/${id}`);
             if (selectedCollection?.id === id) {
@@ -375,17 +382,18 @@ function App() {
             await loadCollections();
         }
         catch (error) {
-            console.error("Error deleting collection:", error);
+            setCollectionNotice(errorText(error, "Could not delete collection."));
         }
     };
     const openCollection = async (collection) => {
+        setCollectionNotice("");
         try {
             const response = await axios.get(`${API}/collections/${collection.id}/papers`);
             setSelectedCollection(collection);
             setPapers(response.data);
         }
         catch (error) {
-            console.error("Error loading collection papers:", error);
+            setCollectionNotice(errorText(error, "Could not open collection."));
         }
     };
     const removePaper = async (paperId) => {
@@ -396,7 +404,30 @@ function App() {
             await openCollection(selectedCollection);
         }
         catch (error) {
-            console.error("Error removing paper:", error);
+            setCollectionNotice(errorText(error, "Could not remove paper."));
+        }
+    };
+    const deletePaper = async (paper) => {
+        if (!window.confirm(`Delete "${paper.title}" and its PDF from your library?`))
+            return;
+        setAnalysisNotice("");
+        setDeletingPaperId(paper.id);
+        try {
+            await axios.delete(`${API}/papers/${paper.id}`);
+            setSavedPapers((current) => current.filter((item) => item.id !== paper.id));
+            const clearIfDeleted = (current) => current === String(paper.id) ? "" : current;
+            setUploadPaperId(clearIfDeleted);
+            setSemanticPaperId(clearIfDeleted);
+            setAiPaperId(clearIfDeleted);
+            setSummaryPaperId(clearIfDeleted);
+            setComparePaperA(clearIfDeleted);
+            setComparePaperB(clearIfDeleted);
+        }
+        catch (error) {
+            setAnalysisNotice(errorText(error, "Could not delete paper."));
+        }
+        finally {
+            setDeletingPaperId(null);
         }
     };
     const searchPapers = async (e) => {
@@ -657,6 +688,13 @@ function App() {
         }
     };
     const uploadedPapers = savedPapers.filter((paper) => paper.pdf_path);
+    const visiblePapers = savedPapers
+        .filter((paper) => paperFilter === "all" ||
+        (paperFilter === "starred" && paper.is_starred) ||
+        (paperFilter === "pinned" && paper.is_pinned))
+        .filter((paper) => tagFilter === "all" ||
+        (paperTags[paper.id] || []).some((tag) => String(tag.id) === String(tagFilter)))
+        .sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
     const getPaperTitle = (paperId) => {
         const paper = savedPapers.find((item) => Number(item.id) === Number(paperId));
         return paper?.title || "Research Paper";
@@ -1245,6 +1283,8 @@ function App() {
             </>)}
 
           
+          {activePage === "collections" && collectionNotice && (<div className="semantic-message" role="alert">{collectionNotice}</div>)}
+
           {activePage === "collections" &&
             !selectedCollection && (<>
                 <div className="page-heading">
@@ -1388,7 +1428,7 @@ function App() {
               <div className="panel" style={{ marginBottom: 16, padding: 16 }}>
                 <h3 style={{ marginTop: 0 }}>Manage Tags</h3>
                 <form onSubmit={createTag} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <input aria-label="New tag name" placeholder="New tag (e.g. Machine Learning)" value={newTagName} onChange={(event) => setNewTagName(event.target.value)} maxLength={80}/>
+                  <input aria-label="New tag name" placeholder="New tag (e.g. Machine Learning)" value={newTagName} onChange={(event) => setNewTagName(event.target.value)} maxLength={60}/>
                   <button className="primary-button small" type="submit" disabled={tagBusy || !newTagName.trim()}>Create Tag</button>
                 </form>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
@@ -1420,7 +1460,10 @@ function App() {
                     library.
                   </p>
                 </div>) : (<div className="results-list">
-                  {savedPapers.filter((paper) => (paperFilter === "all" || (paperFilter === "starred" && paper.is_starred) || (paperFilter === "pinned" && paper.is_pinned)) && (tagFilter === "all" || (paperTags[paper.id] || []).some((tag) => String(tag.id) === String(tagFilter)))).slice().sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))).map((paper) => (<div className="paper-card" key={paper.id}>
+                  {visiblePapers.length === 0 && (<div className="semantic-message">
+                      No papers match these filters.
+                    </div>)}
+                  {visiblePapers.map((paper) => (<div className="paper-card" key={paper.id}>
                       <div style={{
                         display: "flex",
                         gap: 8,
@@ -1487,6 +1530,14 @@ function App() {
                         }}>
                             Semantic Search
                           </button>)}
+
+                        {paper.pdf_path && (<button className="outline-button" type="button" onClick={() => openPDFViewer(paper)}>
+                            Read PDF
+                          </button>)}
+
+                        <button className="danger-button" type="button" disabled={deletingPaperId === paper.id} onClick={() => deletePaper(paper)}>
+                          {deletingPaperId === paper.id ? "Deleting..." : "Delete"}
+                        </button>
                       </div>
                     </div>))}
                 </div>)}
