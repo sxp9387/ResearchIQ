@@ -464,6 +464,14 @@ def create_paper(
     current_user: models.User = Depends(get_current_user)
 ):
                                                                       
+    if paper.url:
+        existing = db.query(models.Paper).filter(
+            models.Paper.user_id == current_user.id,
+            models.Paper.url == paper.url
+        ).first()
+        if existing is not None:
+            return existing
+
     new_paper = models.Paper(
         title=paper.title,
         authors=paper.authors,
