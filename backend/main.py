@@ -28,7 +28,7 @@ from passlib.context import CryptContext
 from jose import JWTError, jwt
 
 import os
-import shutil
+import uuid
 
 import chroma_service
 import models
@@ -534,8 +534,10 @@ def delete_paper(
         chroma_service.delete_paper_embeddings(paper_id)
     except Exception as e:
         print(f"Warning: Could not remove ChromaDB embeddings for paper {paper_id}: {e}")
+    pdf_path = paper.pdf_path
     db.delete(paper)
     db.commit()
+    _remove_file(pdf_path)
     return {"message": "Paper deleted successfully"}
 
 
@@ -624,14 +626,15 @@ def import_open_access_paper(
     try:
         temp_path, source_url = open_access_service.download_open_access_pdf(paper.url)
                                                                                     
-        os.makedirs("uploads", exist_ok=True)
-        destination = os.path.join("uploads", f"open_access_paper_{paper_id}.pdf")
+        destination = _new_pdf_path(paper_id)
                                                                      
         result = chroma_service.store_pdf(temp_path, paper_id)
         shutil.move(temp_path, destination)
         temp_path = None
+        previous_path = paper.pdf_path
         paper.pdf_path = destination
         db.commit()
+        _remove_file(previous_path)
         return {
             "status": "ready",
             "paper_id": paper_id,
@@ -697,10 +700,41 @@ def search_papers(
 
 UPLOAD_DIR = "uploads"
 
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+
 os.makedirs(
     UPLOAD_DIR,
     exist_ok=True
 )
+
+
+def _new_pdf_path(paper_id: int):
+    return os.path.join(UPLOAD_DIR, f"paper_{paper_id}_{uuid.uuid4().hex}.pdf")
+
+
+def _remove_file(path: str | None):
+    if not path:
+        return
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        print(f"Warning: Could not remove {path}: {e}")
+
+
+def _save_upload(file: UploadFile, destination: str):
+    if file.file.read(5) != b"%PDF-":
+        raise HTTPException(status_code=400, detail="This file is not a valid PDF")
+    file.file.seek(0)
+
+    size = 0
+    with open(destination, "wb") as out:
+        while chunk := file.file.read(1024 * 1024):
+            size += len(chunk)
+            if size > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="PDF exceeds the 20 MB limit")
+            out.write(chunk)
 
 
 @app.post(
@@ -736,32 +770,12 @@ def upload_pdf(
             )
         )
 
-    safe_original_name = os.path.basename(
-        file.filename
-    )
-
-    filename = (
-        f"paper_{paper_id}_"
-        f"{safe_original_name}"
-    )
-
-    file_path = os.path.join(
-        UPLOAD_DIR,
-        filename
-    )
+    file_path = _new_pdf_path(paper_id)
+    previous_path = paper.pdf_path
 
     try:
 
-                       
-        with open(
-            file_path,
-            "wb"
-        ) as buffer:
-
-            shutil.copyfileobj(
-                file.file,
-                buffer
-            )
+        _save_upload(file, file_path)
 
                                            
         chroma_result = (
@@ -781,22 +795,30 @@ def upload_pdf(
             paper
         )
 
+        _remove_file(previous_path)
+
         return {
             "message": (
                 "PDF uploaded and processed "
                 "successfully"
             ),
             "paper_id": paper_id,
-            "filename": filename,
+            "filename": os.path.basename(file_path),
             "pdf_path": file_path,
             "chunks_stored": (
                 chroma_result["chunks"]
             )
         }
 
+    except HTTPException:
+
+        _remove_file(file_path)
+        raise
+
     except Exception as e:
 
         db.rollback()
+        _remove_file(file_path)
 
         raise HTTPException(
             status_code=500,
