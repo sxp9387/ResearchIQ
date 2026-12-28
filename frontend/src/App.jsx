@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import "./App.css";
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
@@ -9,6 +9,24 @@ axios.interceptors.request.use((config) => {
     }
     return config;
 });
+axios.interceptors.response.use((response) => response, (error) => {
+    const isLogin = error.config?.url?.endsWith("/auth/login");
+    if (error.response?.status === 401 && !isLogin) {
+        window.dispatchEvent(new Event("researchiq:session-expired"));
+    }
+    return Promise.reject(error);
+});
+// FastAPI sends validation errors as a list of objects, which React cannot render.
+function errorText(error, fallback) {
+    if (!error.response) {
+        return "Could not reach the server. Check your connection and try again.";
+    }
+    const detail = error.response.data?.detail;
+    if (typeof detail === "string") {
+        return detail;
+    }
+    return (Array.isArray(detail) && detail[0]?.msg) || fallback;
+}
 function App() {
     const [authMode, setAuthMode] = useState("login");
     const [authName, setAuthName] = useState("");
@@ -45,7 +63,7 @@ function App() {
             setSavedPapers((current) => current.map((item) => item.id === paper.id ? response.data : item));
         }
         catch (error) {
-            setAnalysisNotice(error.response?.data?.detail || "Could not update paper. Try again.");
+            setAnalysisNotice(errorText(error, "Could not update paper. Try again."));
         }
         finally {
             setFlagSavingId(null);
@@ -126,10 +144,9 @@ function App() {
             setActivePage("dashboard");
         }
         catch (error) {
-            setAuthMessage(error.response?.data?.detail ||
-                (authMode === "login"
-                    ? "Login failed. Please check your email and password."
-                    : "Registration failed. Please try again."));
+            setAuthMessage(errorText(error, authMode === "login"
+                ? "Login failed. Please check your email and password."
+                : "Registration failed. Please try again."));
         }
         finally {
             setAuthLoading(false);
@@ -149,7 +166,7 @@ function App() {
             setViewerUrl(url);
         }
         catch (error) {
-            setViewerError(error.response?.data?.detail || "Could not load this PDF.");
+            setViewerError(errorText(error, "Could not load this PDF."));
         }
         finally {
             setViewerLoading(false);
@@ -166,7 +183,7 @@ function App() {
                 URL.revokeObjectURL(viewerUrl);
         };
     }, [viewerUrl]);
-    const logout = () => {
+    const logout = useCallback(() => {
         localStorage.removeItem("researchiq_token");
         localStorage.removeItem("researchiq_user");
         setToken(null);
@@ -188,7 +205,32 @@ function App() {
         setPaperTags({});
         setTagFilter("all");
         setTagNotice("");
-    };
+        setPaperFilter("all");
+        setViewerPaper(null);
+        setViewerUrl(null);
+        setSearchQuery("");
+        setSemanticPaperId("");
+        setSemanticQuery("");
+        setSemanticMessage("");
+        setUploadPaperId("");
+        setUploadFile(null);
+        setUploadMessage("");
+        setAiPaperId("");
+        setAiQuestion("");
+        setAiMessage("");
+        setSummaryPaperId("");
+        setComparePaperA("");
+        setComparePaperB("");
+    }, []);
+    useEffect(() => {
+        const handleExpired = () => {
+            logout();
+            setAuthMode("login");
+            setAuthMessage("Your session has expired. Please sign in again.");
+        };
+        window.addEventListener("researchiq:session-expired", handleExpired);
+        return () => window.removeEventListener("researchiq:session-expired", handleExpired);
+    }, [logout]);
     const loadCollections = async () => {
         try {
             const response = await axios.get(`${API}/collections`);
@@ -214,7 +256,7 @@ function App() {
             setTags(Array.isArray(response.data) ? response.data : response.data.tags || []);
         }
         catch (error) {
-            setTagNotice(error.response?.data?.detail || "Could not load tags.");
+            setTagNotice(errorText(error, "Could not load tags."));
         }
     };
     const loadPaperTags = async (paperList) => {
@@ -240,7 +282,7 @@ function App() {
             await loadTags();
         }
         catch (error) {
-            setTagNotice(error.response?.data?.detail || "Could not create tag.");
+            setTagNotice(errorText(error, "Could not create tag."));
         }
         finally {
             setTagBusy(false);
@@ -258,7 +300,7 @@ function App() {
             setSelectedTagByPaper((previous) => ({ ...previous, [paperId]: "" }));
         }
         catch (error) {
-            setTagNotice(error.response?.data?.detail || "Could not add tag to paper.");
+            setTagNotice(errorText(error, "Could not add tag to paper."));
         }
         finally {
             setTagBusy(false);
@@ -272,7 +314,7 @@ function App() {
             await loadPaperTags(savedPapers);
         }
         catch (error) {
-            setTagNotice(error.response?.data?.detail || "Could not remove tag.");
+            setTagNotice(errorText(error, "Could not remove tag."));
         }
         finally {
             setTagBusy(false);
@@ -290,7 +332,7 @@ function App() {
             await Promise.all([loadTags(), loadPaperTags(savedPapers)]);
         }
         catch (error) {
-            setTagNotice(error.response?.data?.detail || "Could not delete tag.");
+            setTagNotice(errorText(error, "Could not delete tag."));
         }
         finally {
             setTagBusy(false);
@@ -404,8 +446,7 @@ function App() {
         }
         catch (error) {
             console.error("Semantic search error:", error);
-            setSemanticMessage(error.response?.data?.detail ||
-                "Semantic search failed. Please try again.");
+            setSemanticMessage(errorText(error, "Semantic search failed. Please try again."));
         }
         finally {
             setSemanticSearching(false);
@@ -462,10 +503,7 @@ function App() {
             setActivePage("ai");
         }
         catch (error) {
-            const detail = error.response?.data?.detail;
-            setAnalysisNotice(typeof detail === "string"
-                ? detail
-                : "Automatic PDF retrieval failed. You can upload the PDF manually.");
+            setAnalysisNotice(errorText(error, "Automatic PDF retrieval failed. You can upload the PDF manually."));
         }
         finally {
             setAnalyzingPaperId(null);
@@ -492,7 +530,7 @@ function App() {
             await analyzeSavedPaper(saved);
         }
         catch (error) {
-            setAnalysisNotice(error.response?.data?.detail || "Could not save this paper for analysis.");
+            setAnalysisNotice(errorText(error, "Could not save this paper for analysis."));
         }
         finally {
             setAnalyzingSearchIndex(null);
@@ -538,8 +576,7 @@ function App() {
         }
         catch (error) {
             console.error("Error uploading PDF:", error);
-            setUploadMessage(error.response?.data?.detail ||
-                "Could not upload PDF. Please try again.");
+            setUploadMessage(errorText(error, "Could not upload PDF. Please try again."));
         }
         finally {
             setUploading(false);
@@ -562,7 +599,7 @@ function App() {
             setAiAnswer(response.data);
         }
         catch (error) {
-            setAiMessage(error.response?.data?.detail || "AI question failed.");
+            setAiMessage(errorText(error, "AI question failed."));
         }
         finally {
             setAiLoading(false);
@@ -583,7 +620,7 @@ function App() {
             setSummaryResult(response.data);
         }
         catch (error) {
-            setAiMessage(error.response?.data?.detail || "Paper summarization failed.");
+            setAiMessage(errorText(error, "Paper summarization failed."));
         }
         finally {
             setAiLoading(false);
@@ -609,7 +646,7 @@ function App() {
             setCompareResult(response.data);
         }
         catch (error) {
-            setAiMessage(error.response?.data?.detail || "Paper comparison failed.");
+            setAiMessage(errorText(error, "Paper comparison failed."));
         }
         finally {
             setAiLoading(false);
